@@ -12,7 +12,8 @@
 > | 4-inch (480 × 480) | **untested** |
 >
 > The web flasher, the releases and the NMEA 2000 updater linked below install
-> the **original** firmware, without these additions. Build this fork yourself,
+> the **original** firmware, without these additions. For this fork, use
+> [its own browser flasher](#browser-flasher-of-this-fork) or build it yourself,
 > see [Building](#building).
 
 A DIY **NMEA 2000 instrument display** for sailing yachts, running on three
@@ -220,6 +221,29 @@ UI exists only for modified or future board revisions.
 **Just want it on a board?** You do not need any of this — the
 [browser flasher](https://ranman86.github.io/NauticPinnace/flash.html) writes a
 prebuilt image over USB, no toolchain involved.
+
+### Browser flasher of this fork
+
+GitHub can build the firmware and host the flasher page for you; nothing has to
+be installed on your PC. Once, in your fork:
+
+1. *Settings → Pages → Source*: **GitHub Actions**
+2. *Actions* tab: enable workflows, then *Browser flasher → Run workflow*
+
+The first run takes long, because the 7B and 5B recompile the Arduino core. The
+page is then at `https://<your name>.github.io/<repository>/flash.html`, and
+every push to `main` refreshes it. It offers the boards whose build succeeded.
+
+**WiFi is set up there, before flashing:** network name, password and, if you
+like, the address of the Signal K server. They stay in the browser and go to the
+display over USB, in a flash sector of their own that the first start reads and
+erases (`src/config/SetupBlob.h`). The page can also write only these settings to
+a display that already runs this fork.
+
+After that, tap the gear on the display: it shows its address as text and QR
+code. Open it on a tablet or PC in the same network and set up everything else
+there. The **Display** tab draws the data grids and the sidebar to scale while
+you edit them; tap a field in the picture to change it.
 
 ### What you need to build it
 

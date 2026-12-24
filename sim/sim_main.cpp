@@ -36,7 +36,7 @@ DataModel  data;
 // --n2kupdate-demo (sim_n2kupdate_demo.cpp): false once the demo is over.
 bool simUpdDemoTick(uint32_t now, const char *shotsDir);
 // --signalk-selftest: the failed checks (sim_signalk_test.cpp).
-int simSignalKSelfTest();
+int simSignalKSelfTest(const char *setupFile);
 // --n2kupdate-selftest: -1 while running, then the exit code (0 = pass).
 int simUpdHoldSelfTest(uint32_t now, lv_obj_t *installBtn);
 // --ap-frames (sim_ap_frames.cpp): -1 while running, then the failed steps.
@@ -736,7 +736,10 @@ int main(int argc, char *argv[]) {
     bool apFrames = false;
     // --signalk-selftest : the Signal K client's framing, units and freshness
     //                      rules (sim_signalk_test.cpp); exit code = failures.
+    // --setup-sector F   : with it, also checks a settings sector written by
+    //                      docs/flash.html (SetupBlob.h).
     bool skSelfTest = false;
+    const char *setupFile = nullptr;
     // Test harness - what makes two --shots runs comparable pixel for pixel
     // with tools/cmp_shots.py. All three work on the demo data, so none of
     // them has any effect with --nodemo (or --ap-frames).
@@ -827,6 +830,7 @@ int main(int argc, char *argv[]) {
         if (strcmp(argv[i], "--n2kupdate-selftest") == 0) updSelfTest = true;
         if (strcmp(argv[i], "--selftest") == 0) selfTest = true;
         if (strcmp(argv[i], "--signalk-selftest") == 0) skSelfTest = true;
+        if (strcmp(argv[i], "--setup-sector") == 0 && i + 1 < argc) setupFile = argv[++i];
         if (strcmp(argv[i], "--firstrun") == 0) firstRun = true;
         if (strcmp(argv[i], "--config") == 0)   openConfig = true;
         if (strcmp(argv[i], "--home") == 0)     openHome   = true;   // 7B launcher overlay
@@ -1083,7 +1087,7 @@ int main(int argc, char *argv[]) {
     // segfaults — DepthScreen and WindPlotScreen memcpy the whole ring
     // unconditionally — taking the --shots documentation run with it.
     data.initBuffers();
-    if (skSelfTest) return simSignalKSelfTest();
+    if (skSelfTest) return simSignalKSelfTest(setupFile);
 
     // Allocate the polar table (else gPolar() dereferences a null polarPtr and
     // the Wind/Speed screens segfault), then fill it from data/polar.json - the

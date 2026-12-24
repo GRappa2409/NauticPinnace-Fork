@@ -372,9 +372,9 @@ textarea{background:var(--input-bg);border:1px solid var(--border);color:var(--c
       </div>
     </div>
     <div class="form-row" style="grid-template-columns:1fr;align-items:start">
-      <label data-i18n="SB_H" style="margin-bottom:4px">Seitenleiste (7-Zoll) – Dauerwerte rechts</label>
+      <label data-i18n="SB_H" style="margin-bottom:4px">Seitenleiste (5 und 7 Zoll) – Dauerwerte rechts</label>
       <div data-i18n="SB_HINT" style="font-size:.8rem;color:var(--text-muted);margin-bottom:8px">
-        Auf dem 7-Zoll-Display werden diese Werte dauerhaft rechts neben den
+        Auf den Displays mit 5 und 7 Zoll werden diese Werte dauerhaft rechts neben den
         Instrumenten angezeigt. Leeres Label = übersetzter Standardname.
       </div>
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
@@ -386,6 +386,7 @@ textarea{background:var(--input-bg);border:1px solid var(--border);color:var(--c
         <label data-i18n="F_VSIZE" style="margin:0 0 0 12px">Zahlengröße</label>
         <select id="sb-size" onchange="sbState.size=this.value" style="max-width:220px"></select>
       </div>
+      <div id="sbPreview"></div>
       <div id="sidebarCells" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px"></div>
     </div>
     <div class="actions">
@@ -848,7 +849,7 @@ TAB_POLAR:'Polar',
 TAB_LOGO:'Boot-Logo',
 TAB_BACKUP:'Import / Export',
 LIVE_H:'Live-Sensordaten',
-F_VSIZE:'Zahlengröße', VS_AUTO:'So groß wie möglich', VS_LARGE:'Groß (75 %)', VS_MEDIUM:'Mittel (50 %)', VS_CLASSIC:'Klassisch (wie im Original)',
+PV_H:'Vorschau', PV_P:'Vorschau im Maßstab des Displays. Tippe auf ein Feld, um es zu bearbeiten. Ohne Messwerte stehen Beispielzahlen darin.', PV_INSTR:'Instrument', F_VSIZE:'Zahlengröße', VS_AUTO:'So groß wie möglich', VS_LARGE:'Groß (75 %)', VS_MEDIUM:'Mittel (50 %)', VS_CLASSIC:'Klassisch (wie im Original)',
 SK_P:'Holt Messwerte über WLAN von einem Signal-K-Server im selben Netz. NMEA 2000 kann gleichzeitig angeschlossen sein: Was der Bus liefert, hat Vorrang, Signal K füllt den Rest auf. AIS, Autopilot, Medien und die Kursabweichung (XTE) kommen weiterhin nur vom Bus.',
 SK_ON:'Werte vom Signal-K-Server holen', SK_HOST:'Server (IP-Adresse)', SK_PORT:'Port', SK_TOKEN:'Zugriffstoken (optional)',
 SK_TOKEN_P:'Nur nötig, wenn der Server ohne Anmeldung keinen Lesezugriff erlaubt. Wird wie das WLAN-Passwort im Klartext gespeichert und unverschlüsselt übertragen; ein Token nur mit Leserechten genügt.',
@@ -1033,8 +1034,8 @@ SRC_AUTO:'Auto (jeder Absender)',
 SRC_GONE:'nicht mehr gesehen',
 SRC_REFRESH:'Absender neu einlesen',
 BTN_SAVE_LIVE:'Speichern (sofort aktiv)',
-SB_H:'Seitenleiste (7-Zoll) – Dauerwerte rechts',
-SB_HINT:'Auf dem 7-Zoll-Display werden diese Werte dauerhaft rechts neben den Instrumenten angezeigt. Leeres Label = übersetzter Standardname.',
+SB_H:'Seitenleiste (5 und 7 Zoll) – Dauerwerte rechts',
+SB_HINT:'Auf den Displays mit 5 und 7 Zoll werden diese Werte dauerhaft rechts neben den Instrumenten angezeigt. Leeres Label = übersetzter Standardname.',
 SB_COUNT:'Anzahl Felder',
 ANIM_H:'Animations-Einstellungen',
 F_BOOTTITLE:'Titel',
@@ -1286,7 +1287,7 @@ TAB_POLAR:'Polar',
 TAB_LOGO:'Boot logo',
 TAB_BACKUP:'Import / Export',
 LIVE_H:'Live sensor data',
-F_VSIZE:'Number size', VS_AUTO:'As large as possible', VS_LARGE:'Large (75 %)', VS_MEDIUM:'Medium (50 %)', VS_CLASSIC:'Classic (as in the original)',
+PV_H:'Preview', PV_P:'Preview to the scale of the display. Tap a field to edit it. Without readings it shows example numbers.', PV_INSTR:'Instrument', F_VSIZE:'Number size', VS_AUTO:'As large as possible', VS_LARGE:'Large (75 %)', VS_MEDIUM:'Medium (50 %)', VS_CLASSIC:'Classic (as in the original)',
 SK_P:'Fetches values over WiFi from a Signal K server in the same network. NMEA 2000 can be connected at the same time: what the bus delivers comes first, Signal K fills in the rest. AIS, autopilot, media and cross-track error (XTE) still come from the bus only.',
 SK_ON:'Fetch values from a Signal K server', SK_HOST:'Server (IP address)', SK_PORT:'Port', SK_TOKEN:'Access token (optional)',
 SK_TOKEN_P:'Only needed when the server does not allow read access without a login. Stored in clear text like the WiFi password and sent unencrypted; a read-only token is enough.',
@@ -1471,8 +1472,8 @@ SRC_AUTO:'Auto (any sender)',
 SRC_GONE:'no longer seen',
 SRC_REFRESH:'Rescan senders',
 BTN_SAVE_LIVE:'Save (applies immediately)',
-SB_H:'Sidebar (7-inch) – permanent values on the right',
-SB_HINT:'On the 7-inch display these values are shown permanently next to the instruments. Empty label = translated default name.',
+SB_H:'Sidebar (5 and 7-inch) – permanent values on the right',
+SB_HINT:'On the 5 and 7-inch displays these values are shown permanently next to the instruments. Empty label = translated default name.',
 SB_COUNT:'Number of fields',
 ANIM_H:'Animation settings',
 F_BOOTTITLE:'Title',
@@ -2294,6 +2295,99 @@ async function saveSignalK() {
 // top). cells = number of editable cells; cols = columns for the editor preview;
 // hero = first cell spans the full top row.
 // Size of the numbers in a grid or the sidebar (ValueFit.h in the firmware).
+// ---- Preview of the display ---------------------------------------------------
+// The panel to scale, drawn from what is in the form right now, saved or not.
+// Geometry and number sizes follow GridScreen.cpp, SideBar.cpp and ValueFit.cpp;
+// keep them in step. The digits are the browser's font stretched to the width
+// they have on the display.
+let boardIs600 = true;         // 7B/5B; /api/info corrects it for the 4-inch
+const PV_LIVE = { oil:'oilPressure', coolant:'coolantTemp', battv:'battV' };
+const PV_DEMO = { sog:5.4, stw:5.1, cog:214, hdg:210, awa:-38, aws:14.2, twa:-52, tws:11.8, twd:262, depth:12.3, rpm:1800,
+                  oil:3400, coolant:78, hours:1287, fuel:3.2, rudder:-4, battv:12.7, aptarget:210, cpu:34, ram:80 };
+const PV_DIGITS = { sog:'00', stw:'00', aws:'00', tws:'00', depth:'00', awa:'-000', twa:'-000', rudder:'-00', battv:'00',
+                    fuel:'00', rpm:'0000', oil:'0000', hours:'0000', lat:'-00', lon:'-000' };
+const PV_FONTS = [224,192,160,128,96,64,48,40,32,24,20,16,14];
+// Character widths of Montserrat Medium, in em.
+const PV_W = { '-':.385, '.':.229, 0:.667, 1:.37, 2:.573, 3:.573, 4:.667, 5:.573, 6:.615, 7:.599, 8:.646, 9:.615 };
+const pvEm = s => [...s].reduce((a,c) => a + (PV_W[c] ?? .6), 0);
+const pvFit = (txt,w,h,mode) => { const k = mode==='large' ? .75 : mode==='medium' ? .5 : 1;
+  return PV_FONTS.find(f => pvEm(txt)*f <= w*k && .72*f <= h*k) || 14; };
+function pvCell(r, c, mode, S, click) {
+  const pad = S(8)+1, iw = r.w-2*pad, ih = r.h-2*pad;
+  const coord = (c.pgn==='lat'||c.pgn==='lon') && +v('coord-fmt') !== 0;
+  const cap = r.h >= S(220) ? S(24)-2 : r.h >= S(110) ? S(16) : S(14), top = cap*1.2+S(2);
+  const dec = Math.max(0, Math.min(5, c.decimals ?? 1));
+  let val = c.pgn?.startsWith('sk') ? skLive?.skSlots?.[+c.pgn[2]-1] : skLive?.[PV_LIVE[c.pgn] || c.pgn];
+  if (typeof val !== 'number') val = PV_DEMO[c.pgn] ?? 12.3;
+  const txt = !c.pgn ? '' : coord ? (c.pgn==='lat' ? "54°21.300'N" : "10°08.500'E") : val.toFixed(dec);
+  const smp = (PV_DIGITS[c.pgn] || '000') + (dec ? '.'+'0'.repeat(dec) : '');
+  const classic = mode==='classic' || coord;
+  const size = classic ? (coord ? S(20) : r.big ? 192 : r.h>S(100) ? 48 : r.h>S(75) ? 48 : S(32)) : pvFit(smp, iw, ih-top, mode);
+  const slotPath = c.pgn?.startsWith('sk') ? 'Signal K '+c.pgn[2] : '';
+  return { r, c, txt, size, classic, coord, cap, top, pad, ih, click, label:c.label || slotPath || (FIELDS[c.pgn] ? t(FIELDS[c.pgn]) : '') };
+}
+function pvDraw(cells, col) {
+  const rows = {};               // cells of one kind share the smallest size
+  cells.forEach(k => { if (!k.classic && !k.r.big && k.c.pgn) rows[k.click[0]] = Math.min(rows[k.click[0]] ?? 999, k.size); });
+  return cells.map(k => {
+    const { r, pad } = k, size = !k.classic && !k.r.big ? rows[k.click[0]] ?? k.size : k.size;
+    const w = k.coord ? 0 : pvEm(k.txt)*size, cy = k.classic ? r.y+r.h/2 : r.y+pad+k.top+(k.ih-k.top)/2;
+    return `<g style="cursor:pointer" onclick="pvFocus('${k.click[0]}',${k.click[1]})"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="8" fill="${col.surface}" stroke="${col.border}"/>
+      <text x="${k.classic ? r.x+r.w/2 : r.x+pad}" y="${r.y+pad+k.cap*.85}" text-anchor="${k.classic?'middle':'start'}" font-size="${k.cap}" fill="${col.textDim}">${esc(k.label)}</text>
+      <text x="${r.x+r.w-pad}" y="${k.classic ? r.y+r.h-pad : r.y+pad+k.cap*.85}" text-anchor="end" font-size="${k.cap}" fill="${col.textDim}">${esc(k.c.unit)}</text>
+      ${k.txt ? `<text x="${r.x+r.w/2}" y="${cy+size*.36}" text-anchor="middle" font-size="${size}" font-weight="500" fill="${col.text}"${w ? ` textLength="${w}" lengthAdjust="spacingAndGlyphs"` : ''}>${esc(k.txt)}</text>` : ''}</g>`;
+  }).join('');
+}
+function pvGridRects(g, S, W) {
+  const m = S(4), iw = W-2*m, L = LAYOUTS[layoutKeyOf(g)], key = layoutKeyOf(g), out = [];
+  if (L.hero) {
+    const hh = Math.floor(W*(key==='hero1_2_2' ? .42 : .55));
+    out.push({ x:m, y:m, w:iw, h:hh, big:true });
+    const rows = key==='hero1_2_2' ? 2 : 1, n = key==='hero1_3' ? 3 : 2, w = (iw-(n-1)*m)/n, h = (W-m-hh-m-rows*m)/rows;
+    for (let y=0;y<rows;y++) for (let x=0;x<n;x++) out.push({ x:m+x*(w+m), y:2*m+hh+y*(h+m), w, h });
+    return out;
+  }
+  const w = (iw-(L.cols-1)*m)/L.cols, h = (iw-(L.rows-1)*m)/L.rows;
+  for (let y=0;y<L.rows;y++) for (let x=0;x<L.cols;x++) out.push({ x:m+x*(w+m), y:m+y*(h+m), w, h });
+  return out;
+}
+function displayPreview(slot) {     // slot null: the sidebar editor, instrument area left blank
+  const S = boardIs600 ? x => Math.floor((x*5+2)/4) : x => x, W = boardIs600 ? 600 : 480;
+  const css = n => '#'+(n ?? 0).toString(16).padStart(6,'0'), th = cfg?.theme || {};
+  const pal = th[th.active] || th.dark || {}, col = {};
+  Object.entries({ bg:0x081521, surface:0x16304A, border:0x274A6E, text:0xEAF2F8, textDim:0x8AA8C4 }).forEach(([k,d]) => { col[k] = css(pal[k] ?? d); });
+  const port = boardIs600 && [90,270].includes(+v('disp-rot')), g = slot == null ? null : gridState[slot];
+  const ox = boardIs600 && !port ? 88 : 0, oy = port ? 88 : 0;
+  const VW = !boardIs600 ? 480 : port ? 600 : 1024, VH = !boardIs600 ? 480 : port ? 1024 : 600;
+  let body = '';
+  if (g) body += pvDraw(pvGridRects(g, S, W).map((r,i) => pvCell({ ...r, x:r.x+ox, y:r.y+oy }, g.cells[i] || {}, g.size, S, ['g'+slot, i])), col);
+  else body += `<text x="${ox+W/2}" y="${oy+W/2}" text-anchor="middle" font-size="28" fill="${col.textDim}">${t('PV_INSTR')}</text>`;
+  if (boardIs600) {
+    [14,130,246,W-72].forEach(p => { body += `<rect x="${port?p:10}" y="${port?10:p}" width="${port?56:68}" height="${port?68:56}" rx="8" fill="${col.surface}" stroke="${col.border}"/>`; });
+    const n = sbState.count, cols = port ? [1,2,3,2,3,3,4,4][n-1] : 1, rows = Math.ceil(n/cols);
+    const tw = port ? 600 : 336, thh = port ? 336 : 600, w = (tw-12-(cols-1)*6)/cols, h = (thh-12-(rows-1)*6)/rows;
+    body += pvDraw(Array.from({ length:n }, (_,i) => pvCell({ x:(port?0:688)+6+(i%cols)*(w+6), y:(port?688:0)+6+Math.floor(i/cols)*(h+6), w, h },
+      sbState.cells[i] || {}, sbState.size, S, ['sb', i])), col);
+  }
+  return `<svg viewBox="0 0 ${VW} ${VH}" role="img" aria-label="${t('PV_H')}" style="display:block;width:100%;max-width:${port?420:!boardIs600?420:860}px;margin:0 auto;background:${col.bg};border-radius:10px;font-family:Montserrat,system-ui,sans-serif">${body}</svg>`;
+}
+const previewBox = slot => `<div data-pv="${slot ?? ''}" style="margin:10px 0 4px">${displayPreview(slot)}</div><div style="font-size:.75rem;color:var(--text-muted);text-align:center;margin-bottom:10px">${t('PV_P')}</div>`;
+function refreshPreviews() {
+  document.querySelectorAll('[data-pv]').forEach(e => {
+    const s = e.dataset.pv; if (s !== '' && !gridState[s]) return;
+    const h = displayPreview(s === '' ? null : +s);
+    if (e.pvHtml !== h) { e.pvHtml = h; e.innerHTML = h; }     // a needless redraw could swallow a tap
+  });
+}
+function pvFocus(kind, i) {
+  const el = document.getElementById(`cell-${kind}-${i}`); if (!el) return;
+  el.scrollIntoView({ behavior:'smooth', block:'center' });
+  el.querySelector('select')?.focus({ preventScroll:true });
+  el.style.outline = '2px solid var(--accent)'; setTimeout(() => { el.style.outline = ''; }, 1500);
+}
+// Any edit on the Display tab shows at once: the inline handlers have stored it
+// by the time the event has bubbled up here.
+document.addEventListener('change', e => { if (e.target.closest('#tab-display')) refreshPreviews(); });
 const VSIZES = { auto:'VS_AUTO', large:'VS_LARGE', medium:'VS_MEDIUM', classic:'VS_CLASSIC' };
 const vsizeOptions = sel => Object.entries(VSIZES).map(([k,l]) => `<option value="${k}"${(sel||'auto')===k?' selected':''}>${t(l)}</option>`).join('');
 const LAYOUTS = {
@@ -2317,7 +2411,7 @@ function layoutKeyOf(g){
 
 function gridCellEditorHtml(slot, i, c, span){
   c = c || {};
-  return `<div style="${span}background:var(--surface3);border:1px solid var(--border);border-radius:5px;padding:6px">
+  return `<div id="cell-g${slot}-${i}" style="${span}background:var(--surface3);border:1px solid var(--border);border-radius:5px;padding:6px">
     <div style="font-size:.7rem;color:var(--text-muted)">${span?t('CELL_HERO'):t('CELL')+' '+(i+1)}</div>
     <select onchange="gridSetCell(${slot},${i},'pgn',this.value)" style="${_cfgIn};width:100%;max-width:100%;margin:3px 0"><option value="">${t('OPT_EMPTY')}</option>${gridFieldOptions(c.pgn)}</select>
     <input type="text" placeholder="${t('PH_LABEL')}" value="${esc(c.label||'')}" onchange="gridSetCell(${slot},${i},'label',this.value)" style="${_cfgIn};width:100%;max-width:100%;margin:3px 0">
@@ -2357,6 +2451,7 @@ function gridConfigHtml(slot){
   let h = `<div style="${_cfgRow}"><span>${t('F_NAME')}</span><input type="text" value="${esc(g.name)}" placeholder="${esc(autoName)}" onchange="gridSetName(${slot},this.value)" style="${_cfgIn};max-width:200px"></div>`;
   h += `<div style="${_cfgRow}"><span>${t('F_LAYOUT')}</span><select onchange="gridSetSize(${slot},this.value)" style="${_cfgIn}">${sizeOpts}</select></div>`;
   h += `<div style="${_cfgRow}"><span>${t('F_VSIZE')}</span><select onchange="gridState[${slot}].size=this.value" style="${_cfgIn};max-width:220px">${vsizeOptions(g.size)}</select></div>`;
+  h += previewBox(slot);
   h += `<div style="display:grid;grid-template-columns:repeat(${info.cols},1fr);gap:6px;margin-top:8px">`;
   for (let i=0;i<info.cells;i++){
     const span = (info.hero && i===0) ? 'grid-column:1/-1;' : '';
@@ -2492,7 +2587,7 @@ function sbSetCount(v){ sbState.count = Math.min(8, Math.max(1, v|0)); renderSid
 function sbSetCell(i,key,val){ if(!sbState.cells[i]) sbState.cells[i]={label:'',pgn:'',unit:'',decimals:1}; sbState.cells[i][key]=val; }
 function sbCellEditorHtml(i, c){
   c = c || {};
-  return `<div style="background:var(--surface3);border:1px solid var(--border);border-radius:5px;padding:6px">
+  return `<div id="cell-sb-${i}" style="background:var(--surface3);border:1px solid var(--border);border-radius:5px;padding:6px">
     <div style="font-size:.7rem;color:var(--text-muted)">${t('CELL')+' '+(i+1)}</div>
     <select onchange="sbSetCell(${i},'pgn',this.value)" style="${_cfgIn};width:100%;max-width:100%;margin:3px 0"><option value="">${t('OPT_EMPTY')}</option>${gridFieldOptions(c.pgn)}</select>
     <input type="text" placeholder="${t('PH_LABEL')}" value="${esc(c.label||'')}" onchange="sbSetCell(${i},'label',this.value)" style="${_cfgIn};width:100%;max-width:100%;margin:3px 0">
@@ -2511,6 +2606,7 @@ function renderSidebarCfg(){
   let h = '';
   for (let i=0;i<sbState.count;i++) h += sbCellEditorHtml(i, sbState.cells[i]);
   host.innerHTML = h;
+  document.getElementById('sbPreview').innerHTML = boardIs600 ? previewBox(null) : '';
 }
 function gridSetSize(slot,key){ const info=LAYOUTS[key]; const g=gridState[slot]; if(!g||!info)return; g.layout=key; g.rows=info.rows; g.cols=info.cols; structuralChange=true; renderScreenList(); }
 
@@ -3360,6 +3456,7 @@ async function pollLive() {
                : { state: null, quietS: null };
   skLive = ok ? d : null;
   renderSkLive();
+  if (document.getElementById('tab-display').classList.contains('active')) refreshPreviews();
   renderBusWarn();
 }
 
@@ -3452,7 +3549,7 @@ async function loadInfo() {
     renderWifiCountry();
     document.getElementById('fw-version').textContent = 'v' + i.version;
     const bits = [];
-    if (i.board) bits.push(i.board);
+    if (i.board) { bits.push(i.board); boardIs600 = !/480x480/.test(i.board); renderSidebarCfg(); refreshPreviews(); }
     if (i.slot)  bits.push(i.slot);
     // N2K-UPDATE.md 11.4: a new firmware still on probation, and the last
     // update the device rolled back.

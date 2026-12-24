@@ -29,17 +29,27 @@
   .warn { border-color: #d9822b; background: #d9822b18; }
   code { background: #8882; padding: 1px 5px; border-radius: 4px; }
   a { color: #16B8B8; }
+  .f { display: grid; grid-template-columns: 11em 1fr; gap: 8px 12px; align-items: center; margin: 12px 0; }
+  .f input { font: inherit; padding: 6px 8px; width: 100%; box-sizing: border-box; border: 1px solid #8888; border-radius: 6px; }
+  .f .show { grid-column: 2; font-size: .9em; }
+  .f .show input { width: auto; }
+  .hint { font-size: .85em; opacity: .75; }
+  .err { color: #c0392b; font-weight: 600; min-height: 1.4em; }
+  tr[hidden] { display: none; }
+  @media (max-width: 480px) { .f { grid-template-columns: 1fr; } .f .show { grid-column: 1; } }
 </style>
 </head>
 <body>
 <h1>⛵ NauticPinnace</h1>
 <p>Flash the <a href="https://github.com/Ranman86/NauticPinnace">NauticPinnace</a>
-firmware straight from the browser — no toolchain needed.</p>
+firmware straight from the browser — no toolchain needed. This is a fork with
+<strong>Signal K over WiFi</strong> and larger numbers. The 5-inch is the board
+it is made for; the 4-inch and the 7-inch are <strong>untested</strong>.</p>
 
 <div class="card warn">
 <strong>Requirements:</strong> Chrome or Edge (WebSerial), one of the three
 supported Waveshare boards connected via USB-C. Flashing erases the on-device
-configuration. Read the safety notes in the
+configuration (except "Change only the WiFi network" below). Read the safety notes in the
 <a href="https://github.com/Ranman86/NauticPinnace#readme">README</a> first —
 this is uncertified DIY firmware, use at your own risk.
 </div>
@@ -52,6 +62,22 @@ That is not fatal — flashing the right one fixes it — but there is no warnin
 before it happens.
 </div>
 
+<div class="card" id="setup">
+  <strong data-t="h">WiFi (optional)</strong>
+  <p class="hint" data-t="p">Filled in here, the display joins your network on its first start and nothing has to be typed on it. Leave it empty to set up WiFi later on the display.</p>
+  <div class="f">
+    <label for="ssid" data-t="ssid">Network name (SSID)</label>
+    <input id="ssid" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <label for="pass" data-t="pass">Password</label>
+    <input id="pass" type="password" autocomplete="off">
+    <label class="show"><input id="show" type="checkbox"> <span data-t="show">show password</span></label>
+    <label for="skhost" data-t="sk">Signal K server (optional)</label>
+    <input id="skhost" placeholder="192.168.1.10:3000" autocomplete="off" autocapitalize="off" spellcheck="false">
+  </div>
+  <div class="err" id="err" role="alert"></div>
+  <p class="hint" data-t="priv">The network name and the password stay in this browser and go to the display over the USB cable, not to a server. 2.4 GHz networks only.</p>
+</div>
+
 <div class="card">
   <p>1. Plug in the display via USB-C.<br>
      2. Click the button for <em>your</em> board, pick its serial port
@@ -60,24 +86,31 @@ before it happens.
 
   <table style="width:100%;border-collapse:collapse">
     <tr>
-      <td style="padding:10px 0"><strong>4-inch</strong><br>
+      <td style="padding:10px 0"><strong>4-inch</strong> (untested)<br>
         <span style="opacity:.7">ESP32-S3-Touch-LCD-4 Rev&nbsp;4 · 480 × 480</span></td>
       <td style="text-align:right">
-        <esp-web-install-button manifest="flash/4/manifest.json"></esp-web-install-button></td>
+        <esp-web-install-button data-board="4"></esp-web-install-button></td>
     </tr>
     <tr>
-      <td style="padding:10px 0"><strong>7-inch</strong><br>
+      <td style="padding:10px 0"><strong>7-inch</strong> (untested)<br>
         <span style="opacity:.7">ESP32-S3-Touch-LCD-7B · 1024 × 600</span></td>
       <td style="text-align:right">
-        <esp-web-install-button manifest="flash/7b/manifest.json"></esp-web-install-button></td>
+        <esp-web-install-button data-board="7b"></esp-web-install-button></td>
     </tr>
     <tr>
       <td style="padding:10px 0"><strong>5-inch</strong><br>
         <span style="opacity:.7">ESP32-S3-Touch-LCD-5B · 1024 × 600</span></td>
       <td style="text-align:right">
-        <esp-web-install-button manifest="flash/5b/manifest.json"></esp-web-install-button></td>
+        <esp-web-install-button data-board="5b"></esp-web-install-button></td>
     </tr>
   </table>
+  <p id="noimg" class="err" hidden data-t="noimg">This page has no images of this fork yet. In your fork, run the workflow "Browser flasher" under Actions, with Settings &gt; Pages set to "GitHub Actions".</p>
+
+  <details id="wifionly">
+    <summary data-t="oh">Change only the WiFi network of a display that already runs this fork</summary>
+    <p class="hint" data-t="op">Writes just the fields above; firmware and settings stay. When asked, do <strong>not</strong> tick "Erase device".</p>
+    <esp-web-install-button id="only"><button slot="activate" data-t="ob">Write WiFi settings</button></esp-web-install-button>
+  </details>
 
   <p style="font-size:.85em;opacity:.75"><strong>Privacy:</strong> the
   install buttons come from <a href="https://esphome.github.io/esp-web-tools/">ESP
@@ -89,8 +122,8 @@ before it happens.
   <a href="flash/THIRD-PARTY-NOTICES.md">third-party notices</a> and the
   <a href="flash/LICENSES/">licence texts</a> come with these images; the
   source of the LGPL libraries in the versions linked is attached to the
-  <a href="https://github.com/Ranman86/NauticPinnace/releases">release</a>
-  these images come from (every release from v1.2.0 on).</p>
+  <a href="https://github.com/Ranman86/NauticPinnace/releases">v1.3.0 release</a>
+  of the original project, which this fork is based on.</p>
 
   <p style="font-size:.85em;opacity:.75">If no port shows up: a board in a
   crashed state may need a manual bootloader entry — hold <code>BOOT</code>,
@@ -102,12 +135,105 @@ before it happens.
   nothing.</p>
 </div>
 
+<p data-t="after">With WiFi filled in above: after the language and the licences, tap the gear on the display. It shows its address as text and as a QR code. Open it on a tablet or PC in the same network; everything else is set up there.</p>
+
 <p>After flashing, the display boots in English, asks for your language,
 shows the licence screen and then reads live data from the NMEA 2000 bus.
 Demo mode, which runs every screen on synthetic data, is off by default and
 can be switched on in the web configuration. Full setup instructions are in
 the <a href="https://github.com/Ranman86/NauticPinnace#readme">README</a>.</p>
 
+<script>
+// ---- Settings that travel with the firmware ---------------------------------
+// One 4 KB sector at 0xA0F000, read and erased by the first start: layout and
+// reasons in src/config/SetupBlob.h. The manifests are built here, as blob:
+// URLs, because the extra part exists only in this browser.
+const SETUP_OFFSET = 0xA0F000, SECTOR = 4096;
+const DE = {
+  h:'WLAN (optional)', p:'Hier eingetragen, verbindet sich das Display beim ersten Start mit deinem Netz, und du musst nichts darauf tippen. Leer lassen, um WLAN später am Display einzurichten.',
+  ssid:'Netzwerkname (SSID)', pass:'Passwort', show:'Passwort anzeigen', sk:'Signal-K-Server (optional)',
+  priv:'Netzwerkname und Passwort bleiben in diesem Browser und gehen über das USB-Kabel ans Display, nicht an einen Server. Nur Netze mit 2,4 GHz.',
+  noimg:'Diese Seite enthält noch keine Firmware dieses Forks. Starte in deinem Fork unter Actions den Ablauf „Browser flasher“, unter Settings > Pages muss „GitHub Actions“ eingestellt sein.',
+  oh:'Nur das WLAN eines Displays ändern, auf dem dieser Fork schon läuft', op:'Schreibt nur die Felder oben, Firmware und Einstellungen bleiben. Bei der Rückfrage „Erase device“ <strong>nicht</strong> ankreuzen.', ob:'WLAN-Daten schreiben',
+  after:'Mit WLAN-Daten von oben: Nach Sprache und Lizenzen das Zahnrad am Display antippen. Dort steht die Adresse als Text und als QR-Code. Öffne sie auf Tablet oder PC im selben Netz, alles Weitere stellst du dort ein.',
+  eLong:'Der Netzwerkname ist zu lang (höchstens 32 Byte).', ePass:'Das WLAN-Passwort muss 8 bis 63 Zeichen haben, oder leer sein bei einem offenen Netz.',
+  eNoSsid:'Passwort oder Signal-K-Server ohne Netzwerkname.', eSk:'Signal-K-Server: nur Adresse und Port, z. B. 192.168.1.10:3000.' };
+const EN = { eLong:'The network name is too long (32 bytes at most).', ePass:'A WiFi password has 8 to 63 characters, or none for an open network.',
+  eNoSsid:'Password or Signal K server without a network name.', eSk:'Signal K server: address and port only, e.g. 192.168.1.10:3000.' };
+const german = (navigator.language || '').startsWith('de');
+const msg = k => (german ? DE : EN)[k];
+if (german) document.querySelectorAll('[data-t]').forEach(e => { e.innerHTML = DE[e.dataset.t]; e.lang = 'de'; });
+
+const $ = id => document.getElementById(id);
+function crc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (const b of bytes) { c ^= b; for (let k = 0; k < 8; k++) c = c >>> 1 ^ (c & 1 ? 0xEDB88320 : 0); }
+  return ~c >>> 0;
+}
+// {json} | {json:null} when nothing is filled in | {error}
+function readForm() {
+  const ssid = $('ssid').value, pass = $('pass').value, sk = $('skhost').value.trim();
+  if (!ssid) return pass || sk ? { error:'eNoSsid' } : { json:null };
+  if (new TextEncoder().encode(ssid).length > 32) return { error:'eLong' };
+  const n = new TextEncoder().encode(pass).length;
+  if (n && (n < 8 || n > 63)) return { error:'ePass' };
+  const cfg = { wifi:{ ssid, password:pass, ap_mode:false, enabled:true } };
+  if (sk) {
+    const m = sk.match(/^(?:\w+:\/\/)?([^\/:\s]{1,63})(?::(\d{1,5}))?(?:\/.*)?$/);
+    if (!m || +(m[2] || 3000) > 65535) return { error:'eSk' };
+    cfg.signalk = { enabled:true, host:m[1], port:+(m[2] || 3000) };
+  }
+  return { json:JSON.stringify(cfg) };
+}
+function setupSector(json) {
+  const body = new TextEncoder().encode(json), out = new Uint8Array(SECTOR).fill(0xFF);
+  out.set(new TextEncoder().encode('NPSETUP1'));
+  const dv = new DataView(out.buffer);
+  dv.setUint32(8, body.length, true); dv.setUint32(12, crc32(body), true);
+  out.set(body, 16);
+  return out;
+}
+const manifests = {};      // board -> manifest from the server, parts as absolute URLs
+let urls = [];
+const blobUrl = (data, type) => { const u = URL.createObjectURL(new Blob([data], { type })); urls.push(u); return u; };
+function refresh() {
+  const f = readForm();
+  $('err').textContent = f.error ? msg(f.error) : '';
+  urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
+  const setup = f.json ? [{ path:blobUrl(setupSector(f.json), 'application/octet-stream'), offset:SETUP_OFFSET }] : [];
+  document.querySelectorAll('esp-web-install-button[data-board]').forEach(b => {
+    const m = manifests[b.dataset.board];
+    b.closest('tr').hidden = !m;
+    b.inert = !!f.error; b.style.opacity = f.error ? .4 : 1;
+    if (!m) return;
+    const full = { ...m, builds:m.builds.map(x => ({ ...x, parts:[...x.parts, ...setup] })) };
+    // The attribute, not the property: this may run before the element's class
+    // has loaded, and a property set by then is lost on the upgrade.
+    b.setAttribute('manifest', blobUrl(JSON.stringify(full), 'application/json'));
+  });
+  const only = $('only');
+  only.inert = !setup.length; only.style.opacity = setup.length ? 1 : .4;
+  if (setup.length) only.setAttribute('manifest', blobUrl(JSON.stringify({ name:'WiFi settings', version:'1',
+    new_install_prompt_erase:true, new_install_improv_wait_time:0, builds:[{ chipFamily:'ESP32-S3', parts:setup }] }), 'application/json'));
+}
+async function loadManifests() {
+  await Promise.all(['4','7b','5b'].map(async k => {
+    try {
+      const url = new URL(`flash/${k}/manifest.json`, location.href), r = await fetch(url, { cache:'no-cache' });
+      const m = r.ok ? await r.json() : null;
+      if (!m || !m.np_setup) return;       // the original firmware knows nothing of the settings
+      m.builds.forEach(b => b.parts.forEach(p => { p.path = new URL(p.path, url).href; }));
+      manifests[k] = m;
+    } catch (e) {}
+  }));
+  $('noimg').hidden = Object.keys(manifests).length > 0;
+  refresh();
+}
+['ssid','pass','skhost'].forEach(id => $(id).addEventListener('input', refresh));
+$('show').addEventListener('change', e => { $('pass').type = e.target.checked ? 'text' : 'password'; });
+document.querySelectorAll('esp-web-install-button').forEach(b => { b.inert = true; });
+loadManifests();
+</script>
 <script type="module"
   src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module">
 </script>

@@ -1,0 +1,99 @@
+# Builds the firmware for all three boards and publishes the browser flasher
+# (docs/) on GitHub Pages. No toolchain on your own PC needed.
+#
+# Once, in your fork:
+#   Settings > Pages > Source: "GitHub Actions"
+#   Actions tab > enable workflows
+# After that it runs on every push to main, or by hand: Actions > Browser
+# flasher > Run workflow. The first run takes long, because the 7B and 5B
+# recompile the Arduino core libraries; later ones use the cache.
+name: Browser flasher
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flasher
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build ${{ matrix.board }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false        # one board failing must not cost the others
+      matrix:
+        include:
+          - { board: 5b, env: waveshare_esp32s3_5b }
+          - { board: 7b, env: waveshare_esp32s3_7b }
+          - { board: "4", env: waveshare_esp32s3_4 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            !~/.platformio/build
+          key: pio-${{ matrix.board }}-${{ hashFiles('platformio.ini', 'sdkconfig.defaults') }}
+      - name: Install PlatformIO
+        run: pip install platformio
+      - name: Firmware
+        # On a fresh machine the first 7B/5B run can stop with "No module named
+        # SCons.Tool.FortranCommon"; the second one goes through
+        # (tools/gen_web_flasher.py, BUILD-PATH NEUTRALISATION HOOK).
+        run: pio run -e ${{ matrix.env }} || pio run -e ${{ matrix.env }}
+      - name: File system with the web interface
+        run: pio run -e ${{ matrix.env }} -t buildfs
+      - name: Collect the images
+        run: python tools/ci_flasher.py --board ${{ matrix.board }} --out out/${{ matrix.board }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flash-${{ matrix.board }}
+          path: out/${{ matrix.board }}
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      # The images in the repository are the original project's.
+      - name: Drop the original images, refresh the licences
+        run: |
+          rm -rf docs/flash
+          mkdir -p docs/flash
+          cp -r LICENSE THIRD-PARTY-NOTICES.md LICENSES docs/flash/
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: flash-*
+          path: dl
+      - name: Assemble
+        run: |
+          for b in 4 7b 5b; do
+            if [ -d "dl/flash-$b" ]; then mv "dl/flash-$b" "docs/flash/$b"; else echo "::warning::no image for $b"; fi
+          done
+          ls docs/flash/*/firmware.bin
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+      - id: deploy
+        uses: actions/deploy-pages@v4

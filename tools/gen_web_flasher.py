@@ -331,6 +331,10 @@ def main():
             'name': 'NauticPinnace %s' % b['label'].split('(')[0].strip(),
             'version': version,
             'new_install_prompt_erase': True,
+            # No Improv in this firmware: do not wait for it after flashing.
+            'new_install_improv_wait_time': 0,
+            # docs/flash.html offers only images that read its settings sector.
+            'np_setup': 1,
             'builds': [{
                 'chipFamily': 'ESP32-S3',
                 'parts': [{'path': fn, 'offset': int(off, 16)} for off, fn in PARTS],

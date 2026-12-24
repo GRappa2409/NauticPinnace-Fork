@@ -11,6 +11,7 @@
 #include "../src/nmea/BusWatch.h"
 #include "../src/nmea/DataModel.h"
 #include "../src/config/Config.h"
+#include "../src/config/SetupBlob.h"
 #include <math.h>
 #include <stdio.h>
 #include <string>
@@ -172,7 +173,37 @@ static void testMap() {
     check(near(data.sog, 1.94f), "Signal K takes over 5 s after the bus went quiet");
 }
 
-int simSignalKSelfTest() {
+// The settings sector of the browser flasher: `file` is one written by
+// docs/flash.html, so both sides are checked against each other.
+static void testSetupBlob(const char *file) {
+    static uint8_t s[SetupBlob::SECTOR];
+    const char *json = nullptr;
+    size_t len = 0;
+    memset(s, 0xFF, sizeof(s));
+    check(SetupBlob::parse(s, json, len) == SetupBlob::Kind::None, "setup sector: erased flash is none");
+    // {"a":1} with the CRC zlib gives for it
+    static const uint8_t K[] = { 'N','P','S','E','T','U','P','1', 7,0,0,0, 0xAF,0xAC,0x1B,0x56, '{','"','a','"',':','1','}' };
+    memcpy(s, K, sizeof(K));
+    check(SetupBlob::parse(s, json, len) == SetupBlob::Kind::Ok && len == 7, "setup sector: accepted");
+    s[18] ^= 1;
+    check(SetupBlob::parse(s, json, len) == SetupBlob::Kind::Damaged, "setup sector: damage noticed");
+    if (!file) return;
+    FILE *f = fopen(file, "rb");
+    const bool rd = f && fread(s, 1, sizeof(s), f) == sizeof(s);
+    if (f) fclose(f);
+    check(rd && SetupBlob::parse(s, json, len) == SetupBlob::Kind::Ok, "setup sector from the flasher page");
+    String j;
+    j.append(json ? json : "", len);
+    const int br = appConfig.cfg.brightness;
+    check(appConfig.fromJson(j) && appConfig.cfg.wifiEnabled && !appConfig.cfg.apMode &&
+          appConfig.cfg.brightness == br, "its settings merged, the rest untouched");
+    printf("[signalk-test]       ssid '%s', password %u characters, signalk %s:%u %s\n", appConfig.cfg.wifiSsid,
+           (unsigned)strlen(appConfig.cfg.wifiPassword), appConfig.cfg.sk.host, (unsigned)appConfig.cfg.sk.port,
+           appConfig.cfg.sk.enabled ? "on" : "off");
+}
+
+int simSignalKSelfTest(const char *setupFile) {
+    testSetupBlob(setupFile);
     testWire();
     testMap();
     printf("[signalk-test] %s (%d failed)\n", s_failed ? "FAILED" : "passed", s_failed);

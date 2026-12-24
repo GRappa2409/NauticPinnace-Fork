@@ -1,4 +1,5 @@
 #include "Config.h"
+#include "SetupBlob.h"
 #include "WifiCountry.h"
 #include "../i18n/I18n.h"
 #include "../Entropy.h"
@@ -203,6 +204,12 @@ bool Config::begin() {
         set(cfg.engineFields[3], "fuel",    "", "L/h", 1);
     }
     bool ok = load();
+#if !defined(SIMULATOR)
+    // WiFi and the like from the browser flasher (SetupBlob.h). Before the NVS
+    // backup below: what was just typed in beats what the display remembers.
+    // Erased only once it is saved, so a power cut in between loses nothing.
+    if (SetupBlob::apply() && save()) SetupBlob::done();
+#endif
 #if defined(BOARD_PANEL_1024X600) && !defined(SIMULATOR)
     if (wifiBackupRestore(cfg)) {
         Serial.println("[wifi] credentials restored from the NVS backup (uploadfs had erased them)");
