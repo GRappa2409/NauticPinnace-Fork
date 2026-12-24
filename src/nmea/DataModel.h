@@ -320,6 +320,12 @@ public:
     uint32_t lastApSetpointMs = 0;
     ApDecode::Tracker apTrack;      // priority + debounce + staleness behind them
 
+    // ---- Freely chosen Signal K paths (net/SignalKMap.cpp), keys sk1..sk8 ----
+    // Already converted to the unit picked in the web interface.
+    static constexpr int SK_N = 8;
+    float    skVal[SK_N]   = {NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN};
+    uint32_t skStamp[SK_N] = {};
+
     // ---- Media / audio (NMEA 2000 entertainment, manufacturer-419 protocol) --
     static constexpr int MEDIA_MAX_SOURCES = 8;
     static constexpr int MEDIA_NUM_ZONES   = 3;     // Zone 1..3 (+ derived Master)
@@ -571,6 +577,9 @@ public:
         airTemp = waterTemp = humidity = pressure = NAN;
         lastAirTempUpdate = lastWaterTempUpdate = 0;
         lastHumidityUpdate = lastPressureUpdate = 0;
+
+        // ---- Signal K slots ----
+        for (int i = 0; i < SK_N; i++) { skVal[i] = NAN; skStamp[i] = 0; }
 
         // ---- Distance log ----
         logDistance = tripDistance = NAN;

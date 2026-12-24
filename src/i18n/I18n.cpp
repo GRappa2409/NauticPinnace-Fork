@@ -54,5 +54,9 @@ const char *i18nFieldName(const char *key) {
     };
     for (const FieldName &f : K)
         if (strcmp(f.key, key) == 0) return T(f.id);
+    static const char *const SK[] = { "Signal K 1", "Signal K 2", "Signal K 3", "Signal K 4",
+                                      "Signal K 5", "Signal K 6", "Signal K 7", "Signal K 8" };
+    if (key[0] == 's' && key[1] == 'k' && key[2] >= '1' && key[2] <= '8' && !key[3])
+        return SK[key[2] - '1'];
     return key;   // unknown id: show it raw rather than nothing
 }

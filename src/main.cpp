@@ -27,6 +27,7 @@ extern "C" void Cache_WriteBack_All(void);
 #include "display/LicenseOverlay.h"
 #include "display/LanguageOverlay.h"
 #include "net/BshTide.h"
+#include "net/SignalK.h"
 #include "PsramArena.h"
 #include "n2kupdate/OtaGuard.h"
 #include "n2kupdate/UpdRegions.h"
@@ -670,6 +671,8 @@ void setup() {
         // Tide forecast: when online, sync the clock (SNTP) and pull the nearest
         // German gauge's official HW/NW predictions from the BSH API.
         bshTideBegin();
+        // Values from a Signal K server, if one is set up.
+        SignalK::begin();
     }
 
     // 4. NMEA 2000 (real bus) or demo data.

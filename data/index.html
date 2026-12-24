@@ -220,6 +220,7 @@ textarea{background:var(--input-bg);border:1px solid var(--border);color:var(--c
   <div class="tab" onclick="showTab('display')" data-i18n="TAB_DISPLAY">Display</div>
   <div class="tab" onclick="showTab('design')" data-i18n="TAB_DESIGN">Design</div>
   <div class="tab" onclick="showTab('nmea')" data-i18n="TAB_NMEA">NMEA 2000</div>
+  <div class="tab" onclick="showTab('signalk')">Signal K</div>
   <div class="tab" onclick="showTab('devices')" data-i18n="TAB_DEVICES">Ger&auml;te</div>
   <div class="tab" onclick="showTab('polar')" data-i18n="TAB_POLAR">Polar</div>
   <div class="tab" onclick="showTab('logo')" data-i18n="TAB_LOGO">Boot-Logo</div>
@@ -357,8 +358,10 @@ textarea{background:var(--input-bg);border:1px solid var(--border);color:var(--c
         <div class="form-row"><label data-i18n="F_NAME">Name</label><input id="wiz-name" type="text" data-i18n-placeholder="PH_WIZ_NAME" placeholder="z.B. Motor-Übersicht" style="max-width:240px"></div>
         <div class="form-row"><label data-i18n="F_GRID">Raster</label>
           <select id="wiz-size">
-            <option value="1x1">1 × 1</option><option value="1x2">1 × 2</option>
-            <option value="2x2">2 × 2</option><option value="2x3">2 × 3</option>
+            <option value="1x1">1 × 1</option><option value="2x1">2 × 1</option>
+            <option value="3x1">3 × 1</option><option value="1x2">1 × 2</option>
+            <option value="2x2">2 × 2</option><option value="3x2">3 × 2</option>
+            <option value="2x3">2 × 3</option>
             <option value="3x3" selected>3 × 3</option>
           </select>
         </div>
@@ -380,6 +383,8 @@ textarea{background:var(--input-bg);border:1px solid var(--border);color:var(--c
           <option>1</option><option>2</option><option>3</option><option>4</option>
           <option>5</option><option>6</option><option>7</option><option>8</option>
         </select>
+        <label data-i18n="F_VSIZE" style="margin:0 0 0 12px">Zahlengröße</label>
+        <select id="sb-size" onchange="sbState.size=this.value" style="max-width:220px"></select>
       </div>
       <div id="sidebarCells" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px"></div>
     </div>
@@ -487,6 +492,38 @@ textarea{background:var(--input-bg);border:1px solid var(--border);color:var(--c
        — a route that never existed in WebConfig.cpp. It never worked.
        The C++ stubs (Config::sendViaN2k/receiveViaN2k) still exist, in case the
        idea of a config transfer via proprietary PGN is ever picked up again. -->
+</div>
+
+<!-- ============ SIGNAL K ============ -->
+<div id="tab-signalk" class="panel">
+  <div class="section">
+    <h2><span class="ico" data-ob="io">📶</span> Signal K</h2>
+    <p data-i18n="SK_P" style="font-size:.85rem;color:var(--text-muted);margin-bottom:14px"></p>
+    <div class="form-row"><label data-i18n="SK_ON">Werte vom Signal-K-Server holen</label>
+      <input type="checkbox" id="sk-on"></div>
+    <div class="form-row"><label data-i18n="SK_HOST">Server (IP-Adresse)</label>
+      <input type="text" id="sk-host" maxlength="63" placeholder="192.168.1.10" autocapitalize="off" spellcheck="false"></div>
+    <div class="form-row"><label data-i18n="SK_PORT">Port</label>
+      <input type="number" id="sk-port" min="1" max="65535"></div>
+    <div class="form-row"><label data-i18n="SK_TOKEN">Zugriffstoken (optional)</label>
+      <input type="password" id="sk-token" maxlength="383" autocomplete="off"></div>
+    <p data-i18n="SK_TOKEN_P" style="font-size:.8rem;color:var(--text-muted);margin:-6px 0 12px"></p>
+    <div class="form-row"><label data-i18n="SK_DEPTH">Tiefe</label>
+      <select id="sk-depth">
+        <option value="0" data-i18n="SK_D0">unter dem Geber</option>
+        <option value="1" data-i18n="SK_D1">unter dem Kiel</option>
+        <option value="2" data-i18n="SK_D2">ab Wasseroberfläche</option>
+      </select></div>
+    <div class="status-row"><span class="dot" id="skDot"></span><span id="skStatus">--</span></div>
+  </div>
+  <div class="section">
+    <h2 data-i18n="SK_SLOTS_H">Eigene Werte</h2>
+    <p data-i18n="SK_SLOTS_P" style="font-size:.85rem;color:var(--text-muted);margin-bottom:14px"></p>
+    <div id="skSlots"></div>
+    <div class="actions">
+      <button class="btn btn-primary" onclick="saveSignalK()" data-i18n="BTN_SAVE_RESTART">Speichern &amp; Neustart</button>
+    </div>
+  </div>
 </div>
 
 <!-- ============ DEVICES: calibration + source selection ============ -->
@@ -811,6 +848,14 @@ TAB_POLAR:'Polar',
 TAB_LOGO:'Boot-Logo',
 TAB_BACKUP:'Import / Export',
 LIVE_H:'Live-Sensordaten',
+F_VSIZE:'Zahlengröße', VS_AUTO:'So groß wie möglich', VS_LARGE:'Groß (75 %)', VS_MEDIUM:'Mittel (50 %)', VS_CLASSIC:'Klassisch (wie im Original)',
+SK_P:'Holt Messwerte über WLAN von einem Signal-K-Server im selben Netz. NMEA 2000 kann gleichzeitig angeschlossen sein: Was der Bus liefert, hat Vorrang, Signal K füllt den Rest auf. AIS, Autopilot, Medien und die Kursabweichung (XTE) kommen weiterhin nur vom Bus.',
+SK_ON:'Werte vom Signal-K-Server holen', SK_HOST:'Server (IP-Adresse)', SK_PORT:'Port', SK_TOKEN:'Zugriffstoken (optional)',
+SK_TOKEN_P:'Nur nötig, wenn der Server ohne Anmeldung keinen Lesezugriff erlaubt. Wird wie das WLAN-Passwort im Klartext gespeichert und unverschlüsselt übertragen; ein Token nur mit Leserechten genügt.',
+SK_DEPTH:'Tiefe', SK_D0:'unter dem Geber', SK_D1:'unter dem Kiel', SK_D2:'ab Wasseroberfläche',
+SK_SLOTS_H:'Eigene Werte', SK_SLOTS_P:'Bis zu acht beliebige Signal-K-Pfade für Datenraster und Seitenleiste. Die Pfade stehen im Datenbrowser des Servers. Signal K sendet SI-Einheiten, die Umrechnung wählst du daneben. Rechts steht der aktuelle Wert, sobald gespeichert ist.',
+SK_ST_OFF:'Aus', SK_ST_NOWIFI:'Kein WLAN', SK_ST_CONNECTING:'Verbinde ...', SK_ST_NOSERVER:'Server nicht erreichbar', SK_ST_REFUSED:'Server lehnt ab', SK_ST_NODATA:'Verbunden, aber es kommen keine verwendbaren Werte', SK_ST_OK:'Verbunden, Werte kommen an',
+SK_BAD_HOST:'Bitte die Adresse des Servers eintragen', BUS_SILENT_SK:'Keine Daten von NMEA 2000 oder Signal K',
 BUS_SILENT:'Keine Daten vom NMEA-2000-Bus',
 BUS_FOR:'seit',
 BUS_SINCE_START:'seit dem Start',
@@ -1241,6 +1286,14 @@ TAB_POLAR:'Polar',
 TAB_LOGO:'Boot logo',
 TAB_BACKUP:'Import / Export',
 LIVE_H:'Live sensor data',
+F_VSIZE:'Number size', VS_AUTO:'As large as possible', VS_LARGE:'Large (75 %)', VS_MEDIUM:'Medium (50 %)', VS_CLASSIC:'Classic (as in the original)',
+SK_P:'Fetches values over WiFi from a Signal K server in the same network. NMEA 2000 can be connected at the same time: what the bus delivers comes first, Signal K fills in the rest. AIS, autopilot, media and cross-track error (XTE) still come from the bus only.',
+SK_ON:'Fetch values from a Signal K server', SK_HOST:'Server (IP address)', SK_PORT:'Port', SK_TOKEN:'Access token (optional)',
+SK_TOKEN_P:'Only needed when the server does not allow read access without a login. Stored in clear text like the WiFi password and sent unencrypted; a read-only token is enough.',
+SK_DEPTH:'Depth', SK_D0:'below transducer', SK_D1:'below keel', SK_D2:'below surface',
+SK_SLOTS_H:'Your own values', SK_SLOTS_P:'Up to eight Signal K paths of your choice for data grids and the sidebar. The server\'s data browser lists the paths. Signal K sends SI units; pick the conversion next to the path. The current value appears on the right once saved.',
+SK_ST_OFF:'Off', SK_ST_NOWIFI:'No WiFi', SK_ST_CONNECTING:'Connecting ...', SK_ST_NOSERVER:'Server not reachable', SK_ST_REFUSED:'Refused by the server', SK_ST_NODATA:'Connected, but no usable values are arriving', SK_ST_OK:'Connected, values are arriving',
+SK_BAD_HOST:'Please enter the address of the server', BUS_SILENT_SK:'No data from NMEA 2000 or Signal K',
 BUS_SILENT:'No data from the NMEA 2000 bus',
 BUS_FOR:'for',
 BUS_SINCE_START:'since start',
@@ -1706,6 +1759,8 @@ function relabelUi() {
   if (dm) demoToggle(dm.checked);
   renderWifiCountry();
   if (document.getElementById('screenOrderList')) renderScreenList();
+  renderSidebarCfg();
+  renderSkLive();
   renderThemeEditor();
   renderFontEditor();
   renderSizeEditor();
@@ -1939,6 +1994,7 @@ function populateForm() {
   setVal('can-rx',       cfg.nmea2000?.can_rx??18);
   document.getElementById('can-listen').checked = cfg.nmea2000?.listen_only??false;
   document.getElementById('can-updates').checked = cfg.nmea2000?.accept_updates??true;
+  skFromConfig();                                      // before the grids: their field lists name the slots
   // Devices tab: calibration values + pinned sources
   setVal('cal-depth',  cfg.cal?.depth_off??0);
   setVal('cal-awa',    cfg.cal?.awa_off??0);
@@ -2073,12 +2129,13 @@ function buildScreenList() {
     // Keep an empty name EMPTY: the firmware then shows the translated default
     // ("Datenraster"/"Data Grid"). Substituting a name here would bake the
     // current language into the config on the next save.
-    gridState[g.slot] = { name: g.name || '', rows: g.rows||3, cols: g.cols||3, layout: g.layout||'',
+    gridState[g.slot] = { name: g.name || '', rows: g.rows||3, cols: g.cols||3, layout: g.layout||'', size: g.size||'auto',
                           cells: (g.cells||[]).map(c => ({label:c.label||'',pgn:c.pgn||'',unit:c.unit||'',decimals:c.decimals??1})) };
   });
   // 7B sidebar editor state
   sbState = {
     count: cfg.sidebar?.count ?? 5,
+    size: cfg.sidebar?.size ?? 'auto',
     cells: (cfg.sidebar?.cells || []).map(c => ({label:c.label||'', pgn:c.pgn||'', unit:c.unit||'', decimals:c.decimals??1}))
   };
   renderSidebarCfg();
@@ -2175,15 +2232,77 @@ function buildScreenList() {
   renderScreenList();
 }
 
-function gridFieldOptions(sel){ return Object.entries(FIELDS).map(([k,l]) => `<option value="${k}"${sel===k?' selected':''}>${t(l)} (${k})</option>`).join(''); }
+function gridFieldOptions(sel){ return Object.entries(FIELDS).map(([k,l]) => `<option value="${k}"${sel===k?' selected':''}>${t(l)} (${k})</option>`).join('')
+  // The eight Signal K slots, named by the path set for them.
+  + skState.slots.map((s,i) => ({ k:'sk'+(i+1), path:s.path })).filter(s => s.path || sel===s.k)
+    .map(s => `<option value="${s.k}"${sel===s.k?' selected':''}>Signal K: ${esc(s.path || s.k)}</option>`).join(''); }
+
+// ---- Signal K tab -----------------------------------------------------------
+// Unit conversions, keys as in the firmware (SignalKMap.cpp). Signal K sends SI.
+const SK_CONV = { none:'–', ms_kn:'m/s → kn', ms_kmh:'m/s → km/h', rad_deg:'rad → °', k_c:'K → °C',
+                  pa_hpa:'Pa → hPa', pa_bar:'Pa → bar', ratio_pct:'0..1 → %', m_nm:'m → nm', m3_l:'m³ → l',
+                  m3s_lh:'m³/s → l/h', s_h:'s → h', s_min:'s → min', hz_rpm:'Hz → 1/min' };
+var skState = { slots: Array.from({length:8}, () => ({ path:'', conv:'none' })) };
+let skLive = null;             // the last /api/data answer, for status and values
+function skFromConfig() {
+  const k = cfg?.signalk || {};
+  document.getElementById('sk-on').checked = k.enabled ?? false;
+  setVal('sk-host', k.host ?? ''); setVal('sk-port', k.port ?? 3000);
+  setVal('sk-token', k.token ?? ''); setVal('sk-depth', k.depth ?? 0);
+  skState.slots = Array.from({length:8}, (_,i) => ({ path:k.slots?.[i]?.path || '', conv:k.slots?.[i]?.conv || 'none' }));
+  renderSkSlots();
+}
+function renderSkSlots() {
+  const host = document.getElementById('skSlots');
+  if (!host) return;
+  host.innerHTML = skState.slots.map((s,i) => `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px">
+    <span style="width:34px;color:var(--text-muted)">sk${i+1}</span>
+    <input type="text" maxlength="71" autocapitalize="off" spellcheck="false" placeholder="electrical.batteries.house.voltage" value="${esc(s.path)}"
+           onchange="skState.slots[${i}].path=this.value.trim()" style="${_cfgIn};flex:1 1 260px;max-width:none">
+    <select onchange="skState.slots[${i}].conv=this.value" style="${_cfgIn};width:120px">${
+      Object.entries(SK_CONV).map(([k,l]) => `<option value="${k}"${s.conv===k?' selected':''}>${l}</option>`).join('')}</select>
+    <span id="skv${i}" style="width:80px;text-align:right;font-variant-numeric:tabular-nums">--</span></div>`).join('');
+  renderSkLive();
+}
+function renderSkLive() {
+  const st = document.getElementById('skStatus'), dot = document.getElementById('skDot');
+  if (!st || !dot) return;
+  const key = skLive?.sk;
+  let txt = key ? t('SK_ST_' + key.toUpperCase()) : '--';
+  if (key === 'refused' && skLive.skHttp) txt += ' (HTTP ' + skLive.skHttp + ')';
+  st.textContent = txt;
+  dot.className = 'dot' + (key === 'ok' ? ' green' : key && key !== 'off' ? ' yellow' : '');
+  for (let i = 0; i < 8; i++) {
+    const el = document.getElementById('skv' + i), val = skLive?.skSlots?.[i];
+    if (el) el.textContent = typeof val === 'number' ? val : '--';
+  }
+}
+async function saveSignalK() {
+  const host = v('sk-host').trim(), on = document.getElementById('sk-on').checked;
+  // An address only: "http://192.168.1.10:3000/" pasted from the browser is
+  // the usual mistake, and it can be taken apart.
+  const m = host.match(/^(?:\w+:\/\/)?([^\/:\s]+)(?::(\d+))?(?:\/.*)?$/);
+  if (on && !m) { toast(t('SK_BAD_HOST'), true); return; }
+  const port = +(m?.[2] || v('sk-port')) || 3000;
+  const r = await postPatch({ signalk:{ enabled:on, host:m ? m[1] : '', port, token:v('sk-token').trim(),
+                                        depth:+v('sk-depth'), slots:skState.slots } });
+  if (r?.ok) { toast(t('TOAST_SAVED_RESTART')); setTimeout(()=>requestRestart(),1500); }
+  else toast(t('TOAST_ERROR'),true);
+}
 
 // Grid layouts. Uniform "RxC" plus "hero" layouts (one wide large-font field on
 // top). cells = number of editable cells; cols = columns for the editor preview;
 // hero = first cell spans the full top row.
+// Size of the numbers in a grid or the sidebar (ValueFit.h in the firmware).
+const VSIZES = { auto:'VS_AUTO', large:'VS_LARGE', medium:'VS_MEDIUM', classic:'VS_CLASSIC' };
+const vsizeOptions = sel => Object.entries(VSIZES).map(([k,l]) => `<option value="${k}"${(sel||'auto')===k?' selected':''}>${t(l)}</option>`).join('');
 const LAYOUTS = {
   '1x1':       { label:'1 × 1',                 cells:1, cols:1, rows:1 },
+  '2x1':       { label:'2 × 1',                 cells:2, cols:1, rows:2 },
+  '3x1':       { label:'3 × 1',                 cells:3, cols:1, rows:3 },
   '1x2':       { label:'1 × 2',                 cells:2, cols:2, rows:1 },
   '2x2':       { label:'2 × 2',                 cells:4, cols:2, rows:2 },
+  '3x2':       { label:'3 × 2',                 cells:6, cols:2, rows:3 },
   '2x3':       { label:'2 × 3',                 cells:6, cols:3, rows:2 },
   '3x3':       { label:'3 × 3',                 cells:9, cols:3, rows:3 },
   'hero1_2':   { label:'LAY_HERO1_2',           cells:3, cols:2, rows:2, hero:true },
@@ -2237,6 +2356,7 @@ function gridConfigHtml(slot){
   const autoName = t('GRID') + ' ' + (slot + 1);
   let h = `<div style="${_cfgRow}"><span>${t('F_NAME')}</span><input type="text" value="${esc(g.name)}" placeholder="${esc(autoName)}" onchange="gridSetName(${slot},this.value)" style="${_cfgIn};max-width:200px"></div>`;
   h += `<div style="${_cfgRow}"><span>${t('F_LAYOUT')}</span><select onchange="gridSetSize(${slot},this.value)" style="${_cfgIn}">${sizeOpts}</select></div>`;
+  h += `<div style="${_cfgRow}"><span>${t('F_VSIZE')}</span><select onchange="gridState[${slot}].size=this.value" style="${_cfgIn};max-width:220px">${vsizeOptions(g.size)}</select></div>`;
   h += `<div style="display:grid;grid-template-columns:repeat(${info.cols},1fr);gap:6px;margin-top:8px">`;
   for (let i=0;i<info.cells;i++){
     const span = (info.hero && i===0) ? 'grid-column:1/-1;' : '';
@@ -2367,7 +2487,7 @@ function gridSetName(slot,val){ if(gridState[slot]){ gridState[slot].name=val; c
 function gridSetCell(slot,i,key,val){ const g=gridState[slot]; if(!g)return; if(!g.cells[i]) g.cells[i]={label:'',pgn:'',unit:'',decimals:1}; g.cells[i][key]=val; }
 
 // ---- 7B sidebar (right-hand permanent value column) -------------------------
-let sbState = { count: 5, cells: [] };
+let sbState = { count: 5, size: 'auto', cells: [] };
 function sbSetCount(v){ sbState.count = Math.min(8, Math.max(1, v|0)); renderSidebarCfg(); }
 function sbSetCell(i,key,val){ if(!sbState.cells[i]) sbState.cells[i]={label:'',pgn:'',unit:'',decimals:1}; sbState.cells[i][key]=val; }
 function sbCellEditorHtml(i, c){
@@ -2384,6 +2504,8 @@ function sbCellEditorHtml(i, c){
 function renderSidebarCfg(){
   const sel = document.getElementById('sb-count');
   if (sel) sel.value = String(sbState.count);
+  const vs = document.getElementById('sb-size');
+  if (vs) vs.innerHTML = vsizeOptions(sbState.size);
   const host = document.getElementById('sidebarCells');
   if (!host) return;
   let h = '';
@@ -2833,7 +2955,7 @@ async function saveDisplay() {
     const g = gridState[slot];
     const cells = [];
     for (let i=0;i<9;i++){ const c=g.cells[i]||{}; cells.push({ label:c.label||'', pgn:c.pgn||'', unit:c.unit||'', decimals:(c.decimals??1) }); }
-    return { slot:+slot, name:g.name, rows:g.rows, cols:g.cols, layout:g.layout||'', cells };
+    return { slot:+slot, name:g.name, rows:g.rows, cols:g.cols, layout:g.layout||'', size:g.size||'auto', cells };
   });
   // A calibration is the points measured. An empty field is a point not measured -
   // it used to be saved as 0 L, so with only 50 % filled in the litres fell again
@@ -2892,7 +3014,7 @@ async function saveDisplay() {
     grids,
     // 7B sidebar: send ALL 8 cell slots so the firmware clears trailing ones
     // (shrink-then-grow must not resurrect stale cells).
-    sidebar: { count: sbState.count,
+    sidebar: { count: sbState.count, size: sbState.size || 'auto',
                cells: Array.from({length:8}, (_,i) => { const c = sbState.cells[i]||{};
                  return { label:c.label||'', pgn:c.pgn||'', unit:c.unit||'', decimals:(c.decimals??1) }; }) }
   };
@@ -3207,7 +3329,7 @@ function renderBusWarn() {
   const on = s === 'silent' || s === 'never';
   box.hidden = !on;
   if (!on) return;
-  let txt = t('BUS_SILENT');
+  let txt = t(cfg?.signalk?.enabled ? 'BUS_SILENT_SK' : 'BUS_SILENT');
   if (s === 'never') txt += ' ' + t('BUS_SINCE_START');
   else if (typeof q === 'number' && isFinite(q)) txt += ' ' + t('BUS_FOR') + ' ' + Math.round(q) + ' s';
   document.getElementById('busWarnTxt').textContent = txt;
@@ -3236,6 +3358,8 @@ async function pollLive() {
   }
   liveBus = ok ? { state: d.bus ?? null, quietS: d.busQuietS ?? null }
                : { state: null, quietS: null };
+  skLive = ok ? d : null;
+  renderSkLive();
   renderBusWarn();
 }
 

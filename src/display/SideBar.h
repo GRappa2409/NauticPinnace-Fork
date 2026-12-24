@@ -19,6 +19,7 @@
 // per-call guards.
 // ============================================================================
 #include <lvgl.h>
+#include "ValueFit.h"
 
 #if defined(BOARD_PANEL_1024X600)
 
@@ -41,6 +42,7 @@ public:
 private:
     void buildRail();
     void buildCells();
+    void placeValues();
     // One value cell at an absolute rect inside _sidebar. Split out so the
     // landscape column and the portrait grid only differ in the rects they
     // compute, never in the cell content.
@@ -58,6 +60,8 @@ private:
         lv_obj_t *lblLabel  = nullptr;
         lv_obj_t *lblValue  = nullptr;
         lv_obj_t *lblUnit   = nullptr;
+        const lv_font_t *font = nullptr;   // set = laid out by ValueFit
+        ValueFit::Box box     = {};
     };
     static constexpr int MAX_CELLS = 8;
     Cell _cells[MAX_CELLS];

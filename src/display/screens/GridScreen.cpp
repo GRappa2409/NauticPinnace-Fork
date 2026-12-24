@@ -99,6 +99,26 @@ void GridScreen::buildGrid() {
         styleLabel(cell.lblLabel, FONT_SMALL, CLR_TEXT_DIM);
         lv_obj_align(cell.lblLabel, LV_ALIGN_TOP_MID, 0, 0);
 
+        // Coordinates in degrees/minutes carry a degree sign and a hemisphere
+        // the digit fonts do not have: they keep the original layout, as does
+        // a grid set to the classic size.
+        const bool coordText = isCoordKey(cfg.pgn) &&
+                               appConfig.cfg.coordFormat != COORD_DECIMAL;
+        if (gc.valueSize != VALUE_SIZE_CLASSIC && !coordText) {
+            cell.lblValue = lv_label_create(cell.container);
+            lv_label_set_text(cell.lblValue, cfg.pgn[0] ? "--" : "");
+            cell.lblUnit = lv_label_create(cell.container);
+            lv_label_set_text(cell.lblUnit, cfg.unit);
+            styleLabel(cell.lblValue, FONT_LARGE, CLR_TEXT);
+            styleLabel(cell.lblUnit, FONT_SMALL, CLR_TEXT_DIM);
+            cell.box = ValueFit::layoutCaption(cell.lblLabel, cell.lblUnit,
+                                               rects[idx].w, rects[idx].h);
+            char smp[24];
+            ValueFit::sample(smp, sizeof(smp), cfg.pgn, cfg.decimals);
+            cell.font = ValueFit::pick(smp, cell.box.w, cell.box.h, gc.valueSize);
+            continue;
+        }
+
         // Hero cell uses the 192 px font (FONT_DEPTH_XL covers digits . - space);
         // others scale to their height. Grid values are numeric, so the limited
         // glyph set of the big font is sufficient.
@@ -130,6 +150,20 @@ void GridScreen::buildGrid() {
         styleLabel(cell.lblUnit, FONT_TINY, CLR_TEXT_DIM);
         lv_obj_align(cell.lblUnit, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
     }
+
+    // Fields of the same kind of cell share one size - the smallest any of
+    // them needs - so a row does not mix 160 and 96 px digits. The hero field
+    // and empty cells stand apart.
+    const lv_font_t *common = nullptr;
+    for (int i = 0; i < _count; i++)
+        if (_cells[i].font && !rects[i].big && gc.cells[i].pgn[0])
+            common = ValueFit::smaller(common, _cells[i].font);
+    for (int i = 0; i < _count; i++) {
+        Cell &c = _cells[i];
+        if (!c.font) continue;
+        if (!rects[i].big && common) c.font = common;
+        ValueFit::place(c.lblValue, c.font, c.box);
+    }
 }
 
 void GridScreen::update() {
@@ -145,7 +179,20 @@ void GridScreen::update() {
                      appConfig.cfg.coordFormat, cfg.decimals);
         else
             fmtVal(buf, sizeof(buf), val, cfg.decimals);
-        lv_label_set_text(_cells[i].lblValue, buf);
+        // An unassigned cell stays empty rather than reading "--" in huge digits.
+        if (_cells[i].font && !cfg.pgn[0]) buf[0] = 0;
+        // Unchanged text is left alone: lv_label_set_text() redraws the card
+        // even for the same string, and with 224 px digits that is most of the
+        // screen (see setLabelIfChanged() in SideBar.cpp).
+        const char *cur = lv_label_get_text(_cells[i].lblValue);
+        if (!cur || strcmp(cur, buf) != 0) {
+            // Wider than the sample the size was chosen by: step down, once.
+            if (_cells[i].font && ValueFit::overflows(buf, _cells[i].font, _cells[i].box.w)) {
+                _cells[i].font = ValueFit::pick(buf, _cells[i].box.w, _cells[i].box.h, gc.valueSize);
+                ValueFit::place(_cells[i].lblValue, _cells[i].font, _cells[i].box);
+            }
+            lv_label_set_text(_cells[i].lblValue, buf);
+        }
         // Stale data dim
         lv_color_t col = isnan(val) ? CLR_TEXT_DIM : CLR_TEXT;
         lv_obj_set_style_text_color(_cells[i].lblValue, col, 0);

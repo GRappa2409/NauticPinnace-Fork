@@ -2,6 +2,7 @@
 #include "../BaseScreen.h"
 #include "../../config/Config.h"
 #include "../../i18n/I18n.h"
+#include "../ValueFit.h"
 
 // Configurable grid of data fields (up to 3×3 = 9 cells)
 class GridScreen : public BaseScreen {
@@ -31,6 +32,8 @@ private:
         lv_obj_t *lblLabel  = nullptr;
         lv_obj_t *lblValue  = nullptr;
         lv_obj_t *lblUnit   = nullptr;
+        const lv_font_t *font = nullptr;   // set = laid out by ValueFit
+        ValueFit::Box box     = {};
     } _cells[MAX_CELLS];
 
     int _count = 0;   // number of cells actually built (depends on layout)

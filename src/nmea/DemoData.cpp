@@ -56,6 +56,8 @@ float dmFieldByKey(const char *key) {
     if (!strcmp(key,"variation")) return data.variation;      // PGN 127258
     if (!strcmp(key,"log"))       return data.logDistance;    // PGN 128275
     if (!strcmp(key,"trip"))      return data.tripDistance;   // PGN 128275
+    if (key[0] == 's' && key[1] == 'k' && key[2] >= '1' && key[2] < '1' + DataModel::SK_N && !key[3])
+        return data.skVal[key[2] - '1'];                     // Signal K slots
     // System health (no NMEA source - device-local, for the 7B sidebar):
     // cpu = LVGL busy percentage (100 - idle), ram = free internal DRAM in KB.
     if (!strcmp(key,"cpu"))       return 100.0f - (float)lv_timer_get_idle();

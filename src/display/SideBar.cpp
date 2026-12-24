@@ -235,6 +235,24 @@ void SideBar::makeCell(int i, int x, int y, int w, int h) {
     styleLabel(c.lblLabel, FONT_SMALL, CLR_TEXT_DIM);
     lv_obj_align(c.lblLabel, LV_ALIGN_TOP_MID, 0, 0);
 
+    // Same sizing as the data grids (ValueFit.h); buildCells() then brings all
+    // cells to one common font.
+    const uint8_t size = appConfig.cfg.sidebar.valueSize;
+    const bool coordText = isCoordKey(cfg.pgn) && appConfig.cfg.coordFormat != COORD_DECIMAL;
+    if (size != VALUE_SIZE_CLASSIC && !coordText) {
+        c.lblValue = lv_label_create(c.container);
+        lv_label_set_text(c.lblValue, cfg.pgn[0] ? "--" : "");
+        c.lblUnit = lv_label_create(c.container);
+        lv_label_set_text(c.lblUnit, cfg.unit);
+        styleLabel(c.lblValue, FONT_LARGE, CLR_TEXT);
+        styleLabel(c.lblUnit, FONT_SMALL, CLR_TEXT_DIM);
+        c.box = ValueFit::layoutCaption(c.lblLabel, c.lblUnit, w, h);
+        char smp[24];
+        ValueFit::sample(smp, sizeof(smp), cfg.pgn, cfg.decimals);
+        c.font = ValueFit::pick(smp, c.box.w, c.box.h, size);
+        return;
+    }
+
     c.lblValue = lv_label_create(c.container);
     lv_label_set_text(c.lblValue, "--");
     const lv_font_t *vFont = cellValueFont(w, h);
@@ -286,6 +304,7 @@ void SideBar::buildCells() {
         const int h = (UI7_SIDEBAR_W - 2 * m - (rows - 1) * g) / rows;
         for (int i = 0; i < _count; i++)      // row-major: left->right, top->bottom
             makeCell(i, m + (i % cols) * (w + g), m + (i / cols) * (h + g), w, h);
+        placeValues();
         return;
     }
 
@@ -294,6 +313,22 @@ void SideBar::buildCells() {
     const int h = (uiScreenH() - 2 * m - (_count - 1) * g) / _count;
     for (int i = 0; i < _count; i++)
         makeCell(i, m, m + i * (h + g), w, h);
+    placeValues();
+}
+
+// One size for all cells: the smallest any assigned one needs.
+void SideBar::placeValues() {
+    const SidebarConfig &sc = appConfig.cfg.sidebar;
+    const lv_font_t *common = nullptr;
+    for (int i = 0; i < _count; i++)
+        if (_cells[i].font && cellCfg(sc, i).pgn[0])
+            common = ValueFit::smaller(common, _cells[i].font);
+    for (int i = 0; i < _count; i++) {
+        Cell &c = _cells[i];
+        if (!c.font) continue;
+        if (common) c.font = common;
+        ValueFit::place(c.lblValue, c.font, c.box);
+    }
 }
 
 void SideBar::build(lv_obj_t *root) {
@@ -376,7 +411,12 @@ void SideBar::updateValues() {
             snprintf(fmt, sizeof(fmt), "%%.%df", cfg.decimals);
             snprintf(buf, sizeof(buf), fmt, v);
         }
-        setLabelIfChanged(_cells[i].lblValue, buf);
+        Cell &c = _cells[i];
+        if (c.font && ValueFit::overflows(buf, c.font, c.box.w)) {   // see ValueFit.h
+            c.font = ValueFit::pick(buf, c.box.w, c.box.h, sc.valueSize);
+            ValueFit::place(c.lblValue, c.font, c.box);
+        }
+        setLabelIfChanged(c.lblValue, buf);
     }
 }
 

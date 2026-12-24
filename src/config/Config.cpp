@@ -301,6 +301,21 @@ String Config::toJson() const {
     doc["nmea2000"]["listen_only"] = cfg.n2kListenOnly;
     doc["nmea2000"]["accept_updates"] = cfg.n2kAcceptUpdates;
 
+    {
+        JsonObject jsk = doc["signalk"].to<JsonObject>();
+        jsk["enabled"] = cfg.sk.enabled;
+        jsk["host"]    = cfg.sk.host;
+        jsk["port"]    = cfg.sk.port;
+        jsk["token"]   = cfg.sk.token;
+        jsk["depth"]   = cfg.sk.depthRef;
+        JsonArray slots = jsk["slots"].to<JsonArray>();
+        for (const SignalKSlot &s : cfg.sk.slots) {
+            JsonObject o = slots.add<JsonObject>();
+            o["path"] = s.path;
+            o["conv"] = skConvKey(s.conv);
+        }
+    }
+
     // Own group: this is neither a bus nor a display setting, and grouping it
     // with the gauge data keeps room for a station override later.
     doc["tide"]["bsh_fetch"] = cfg.tideBshFetch;
@@ -429,6 +444,7 @@ String Config::toJson() const {
         jg["rows"] = g.rows;
         jg["cols"] = g.cols;
         jg["layout"] = g.layout;
+        jg["size"]   = valueSizeKey(g.valueSize);
         JsonArray cells = jg["cells"].to<JsonArray>();
         for (int i = 0; i < 9; i++) {
             JsonObject c = cells.add<JsonObject>();
@@ -444,6 +460,7 @@ String Config::toJson() const {
     {
         JsonObject js = doc["sidebar"].to<JsonObject>();
         js["count"] = cfg.sidebar.count;
+        js["size"]  = valueSizeKey(cfg.sidebar.valueSize);
         JsonArray cells = js["cells"].to<JsonArray>();
         for (int i = 0; i < SIDEBAR_MAX_CELLS; i++) {
             JsonObject c = cells.add<JsonObject>();
@@ -576,6 +593,36 @@ bool Config::fromJson(const String &json) {
     }
     cfg.n2kListenOnly = doc["nmea2000"]["listen_only"] | cfg.n2kListenOnly;
     cfg.n2kAcceptUpdates = doc["nmea2000"]["accept_updates"] | cfg.n2kAcceptUpdates;
+    if (doc["signalk"].is<JsonObject>()) {
+        JsonObjectConst jsk = doc["signalk"].as<JsonObjectConst>();
+        cfg.sk.enabled = jsk["enabled"] | cfg.sk.enabled;
+        // Too long is refused as a whole: half a token or half an address
+        // would only fail later, and less clearly.
+        auto take = [&](const char *key, char *dst, size_t size) {
+            if (!jsk[key].is<const char *>()) return;
+            const char *v = jsk[key];
+            if (strlen(v) < size) strlcpy(dst, v, size);
+            else Serial.printf("[cfg] signalk.%s is too long, ignored\n", key);
+        };
+        take("host",  cfg.sk.host,  sizeof(cfg.sk.host));
+        take("token", cfg.sk.token, sizeof(cfg.sk.token));
+        const int port = jsk["port"] | (int)cfg.sk.port;
+        if (port > 0 && port < 65536) cfg.sk.port = (uint16_t)port;
+        const int dr = jsk["depth"] | (int)cfg.sk.depthRef;
+        if (dr >= 0 && dr <= 2) cfg.sk.depthRef = (uint8_t)dr;
+        if (jsk["slots"].is<JsonArrayConst>()) {
+            int i = 0;
+            for (JsonObjectConst o : jsk["slots"].as<JsonArrayConst>()) {
+                if (i >= SK_SLOTS) break;
+                SignalKSlot &s = cfg.sk.slots[i++];
+                s = SignalKSlot{};
+                const char *pth = o["path"] | "";
+                if (strlen(pth) < sizeof(s.path)) strlcpy(s.path, pth, sizeof(s.path));
+                s.conv = skConvFromKey(o["conv"] | "");
+            }
+            for (; i < SK_SLOTS; i++) cfg.sk.slots[i] = SignalKSlot{};
+        }
+    }
     cfg.tideBshFetch  = doc["tide"]["bsh_fetch"]       | cfg.tideBshFetch;
 
     cfg.engine.rpmIdle    = doc["engine"]["rpm_idle"]     | cfg.engine.rpmIdle;
@@ -824,6 +871,7 @@ bool Config::fromJson(const String &json) {
         g.rows = jg["rows"] | 3;
         g.cols = jg["cols"] | 3;
         strlcpy(g.layout, jg["layout"] | "", sizeof(g.layout));
+        g.valueSize = valueSizeFromKey(jg["size"] | "", VALUE_SIZE_AUTO);
         JsonArrayConst arr = jg["cells"].as<JsonArrayConst>();
         for (int i = 0; i < 9; i++) {
             JsonObjectConst c = (i < (int)arr.size()) ? arr[i].as<JsonObjectConst>() : JsonObjectConst();
@@ -857,6 +905,7 @@ bool Config::fromJson(const String &json) {
         if (cnt < 1) cnt = 1;
         if (cnt > SIDEBAR_MAX_CELLS) cnt = SIDEBAR_MAX_CELLS;
         cfg.sidebar.count = (uint8_t)cnt;
+        cfg.sidebar.valueSize = valueSizeFromKey(js["size"] | "", cfg.sidebar.valueSize);
         if (js["cells"].is<JsonArrayConst>()) {
             int i = 0;
             for (JsonObjectConst c : js["cells"].as<JsonArrayConst>()) {

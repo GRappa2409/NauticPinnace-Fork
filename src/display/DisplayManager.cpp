@@ -4,6 +4,8 @@
 #include "../nmea/WindPipeline.h"
 #include "../nmea/ApPipeline.h"
 #include "../nmea/BusWatch.h"
+#include "../PsramArena.h"
+#include "fonts/packed_font.h"
 #include "SideBar.h"
 #include "Theme.h"
 #include "../i18n/I18n.h"
@@ -233,6 +235,11 @@ static GridScreen      s_grid[MAX_GRIDS];   // one per data-grid slot
 // All LVGL object construction is deferred to activate().
 
 void DisplayManager::begin() {
+    // Unpacking buffer of the large digit fonts (fonts/packed_font.c). From the
+    // arena and before the screens take their canvases, so it always fits.
+    // begin() runs once; the arena never frees.
+    packed_font_set_buffer(PsramArena::alloc(PACKED_FONT_BUF_BYTES), PACKED_FONT_BUF_BYTES);
+
     _screens[SCR_WIND]      = &s_wind;
     _screens[SCR_SPEED]     = &s_speed;
     _screens[SCR_DEPTH]     = &s_depth;
@@ -872,17 +879,18 @@ void DisplayManager::updateBusBanner() {
     }
     if (!kind) { setHidden(_busBanner, true); return; }
 
+    const char *noData = T(appConfig.cfg.sk.enabled ? STR_BANNER_NO_DATA : STR_BANNER_NO_BUS_DATA);
     char b[96];
     if (kind == 2) {
         snprintf(b, sizeof(b), "%s  %s", npSym(NP_ICON_WARNING), T(STR_BANNER_ANCHOR_NO_POS));
     } else if (st == BusWatch::State::Silent) {
         const uint32_t quiet = BusWatch::quietMs(millis()) / 1000;
         if (quiet < 120) snprintf(b, sizeof(b), "%s  %s  %s %u s", npSym(NP_ICON_WARNING),
-                                  T(STR_BANNER_NO_BUS_DATA), T(STR_BANNER_SINCE), (unsigned)quiet);
+                                  noData, T(STR_BANNER_SINCE), (unsigned)quiet);
         else             snprintf(b, sizeof(b), "%s  %s  %s %u min", npSym(NP_ICON_WARNING),
-                                  T(STR_BANNER_NO_BUS_DATA), T(STR_BANNER_SINCE), (unsigned)(quiet / 60));
+                                  noData, T(STR_BANNER_SINCE), (unsigned)(quiet / 60));
     } else {
-        snprintf(b, sizeof(b), "%s  %s", npSym(NP_ICON_WARNING), T(STR_BANNER_NO_BUS_DATA));
+        snprintf(b, sizeof(b), "%s  %s", npSym(NP_ICON_WARNING), noData);
     }
     setLabelIfChanged(_busLbl, b);
     setHidden(_busBanner, false);

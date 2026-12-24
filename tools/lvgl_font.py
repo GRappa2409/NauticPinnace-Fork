@@ -1,6 +1,7 @@
 # lvgl_font.py — shared emitter for LVGL v8 font C files (4bpp, uncompressed).
 #
-# Output format matches lv_font_conv's "lvgl" target:
+# Output format matches lv_font_conv's "lvgl" target (packed=True: the same
+# tables, but the bitmaps packed as pack_glyph() describes):
 #   - 4 bpp, MSB-first continuous bitstream per glyph, each glyph byte-aligned
 #   - SPARSE_TINY cmap (sorted unicode list)
 #
@@ -56,9 +57,57 @@ def render_font(ttf, size, chars):
     return bitmap, glyphs, (line_height, base_line, ascender, descender), chars
 
 
-def emit_c(ttf, size, chars, symbol, generator):
+def pack_glyph(px, w, h):
+    """Pack one glyph (w*h values 0..15) into nibbles, decoded by
+    src/display/fonts/packed_font.c. A large digit is mostly solid areas, so
+    this takes about a ninth of the plain 4bpp size:
+      1..14    one pixel of that value (the antialiased edge)
+      0 or 15  a run of that value, length in the next nibble (1..7), or
+               8 + high bits and a further nibble for 8..127
+      0 0 n    n rows equal to the previous one"""
+    out, prev, y = [], None, 0
+    while y < h:
+        row = px[y * w:(y + 1) * w]
+        if row == prev:
+            n = 1
+            while n < 15 and y + n < h and px[(y + n) * w:(y + n + 1) * w] == prev:
+                n += 1
+            out += [0, 0, n]
+            y += n
+            continue
+        x = 0
+        while x < w:
+            v = row[x]
+            n = 1
+            if v in (0, 15):
+                while n < 127 and x + n < w and row[x + n] == v:
+                    n += 1
+                out += [v, n] if n < 8 else [v, 8 | n >> 4, n & 15]
+            else:
+                out.append(v)
+            x += n
+        prev = row
+        y += 1
+    if len(out) & 1:
+        out.append(1)
+    return bytes(out[i] << 4 | out[i + 1] for i in range(0, len(out), 2))
+
+
+def pack_font(bitmap, glyphs):
+    packed, res = bytearray(), []
+    for (cp, adv_w, w, h, ox, oy, idx) in glyphs:
+        px = [bitmap[idx + k // 2] >> 4 if k % 2 == 0 else bitmap[idx + k // 2] & 15
+              for k in range(w * h)]
+        res.append((cp, adv_w, w, h, ox, oy, len(packed)))
+        packed += pack_glyph(px, w, h)
+    return packed, res
+
+
+def emit_c(ttf, size, chars, symbol, generator, packed=False):
     """Return the complete C source for an LVGL v8 font."""
     bitmap, glyphs, metrics, chars = render_font(ttf, size, chars)
+    if packed:
+        bitmap, glyphs = pack_font(bitmap, glyphs)
     line_height, base_line, ascender, descender = metrics
 
     range_start = ord(chars[0])
@@ -110,6 +159,9 @@ def emit_c(ttf, size, chars, symbol, generator):
     L.append('    #include "lvgl/lvgl.h"')
     L.append("#endif")
     L.append("")
+    if packed:
+        L.append('#include "packed_font.h"')
+        L.append("")
     L.append("#ifndef %s" % symbol.upper())
     L.append("#define %s 1" % symbol.upper())
     L.append("#endif")
@@ -170,7 +222,8 @@ def emit_c(ttf, size, chars, symbol, generator):
     L.append("lv_font_t %s = {" % symbol)
     L.append("#endif")
     L.append("    .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt,")
-    L.append("    .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,")
+    L.append("    .get_glyph_bitmap = %s," %
+             ("packed_font_get_bitmap" if packed else "lv_font_get_bitmap_fmt_txt"))
     L.append("    .line_height = %d," % line_height)
     L.append("    .base_line = %d," % base_line)
     L.append("    .subpx = LV_FONT_SUBPX_NONE,")

@@ -5,6 +5,8 @@
 #include "../nmea/DataModel.h"
 #include "../nmea/N2kHandler.h"   // g_n2kSrcSeen for GET /api/sources
 #include "../nmea/BusWatch.h"     // GET /api/data: bus state for the Live tab
+#include "../net/SignalK.h"       // GET /api/data: connection state and slots
+#include "../net/SignalKMap.h"
 #include "../DisplaySetup.h"
 #include "../display/DisplayManager.h"
 #include "../PolarTable.h"
@@ -1821,6 +1823,18 @@ String WebConfig::getDataJson() {
         doc["busQuietS"] = BusWatch::quietMs(millis()) / 1000;
     else
         doc["busQuietS"] = nullptr;
+    // Signal K: the state of the connection, and what the slots hold - the
+    // settings page shows both, so a mistyped path is visible at once.
+    doc["sk"] = SignalK::stateKey();
+    if (SignalK::state() == SignalK::State::Refused) doc["skHttp"] = SignalK::httpStatus();
+    if (appConfig.cfg.sk.enabled) {
+        doc["skStale"] = SignalKMap::stats().stale;
+        JsonArray slots = doc["skSlots"].to<JsonArray>();
+        for (int i = 0; i < DataModel::SK_N; i++) {
+            if (isnan(data.skVal[i])) slots.add(nullptr);
+            else slots.add(round(data.skVal[i] * 1000) / 1000.0);
+        }
+    }
     String out; serializeJson(doc, out);
     return out;
 }

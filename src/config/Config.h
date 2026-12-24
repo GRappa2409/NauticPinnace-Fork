@@ -3,6 +3,8 @@
 #include <ArduinoJson.h>
 #include <LittleFS.h>
 #include "WindDampCfg.h"
+#include "ValueSize.h"
+#include "SignalKCfg.h"
 
 // OpenBridge icon trial: values of AppConfig::iconSet.
 enum : uint8_t { ICON_SET_CLASSIC = 0, ICON_SET_OPENBRIDGE = 1 };
@@ -81,6 +83,7 @@ struct GridConfig {
     //   "hero1_3"   = wide top + 3 below       (4 cells)
     //   "hero1_2_2" = wide top + 2 + 2 below   (5 cells)
     char     layout[16] = "";
+    uint8_t  valueSize = VALUE_SIZE_AUTO;   // how large the numbers are, see ValueFit.h
     GridCell cells[9];
 };
 
@@ -91,6 +94,7 @@ struct GridConfig {
 #define SIDEBAR_MAX_CELLS 8
 struct SidebarConfig {
     uint8_t  count = 5;               // visible cells, 1..SIDEBAR_MAX_CELLS
+    uint8_t  valueSize = VALUE_SIZE_AUTO;   // as in GridConfig
     GridCell cells[SIDEBAR_MAX_CELLS];
     SidebarConfig() {                 // sensible defaults for a sailing boat
         auto set = [](GridCell &c, const char *pgn, const char *unit, int dec) {
@@ -211,6 +215,8 @@ struct AppConfig {
     // config without the key after a rollback (10.4) - acceptable, because
     // nothing is ever installed without the confirmation on the touchscreen.
     bool     n2kAcceptUpdates = true;
+    // Signal K server as a second source beside the bus (net/SignalK.h).
+    SignalKConfig sk;
     // Fetch the BSH tide forecast over the internet (gdi.bsh.de). Off means no
     // HTTPS request is made at all, and the tide display falls back to PGN
     // 130320 from the bus, or to the built-in astronomical estimate when no

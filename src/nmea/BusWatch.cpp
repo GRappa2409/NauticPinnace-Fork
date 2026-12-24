@@ -151,6 +151,12 @@ static void expireAll(DataModel &d, uint32_t now, bool all) {
     expire(d.lastPressureUpdate, now, S, all, [&] { d.pressure = NAN; });
     expire(d.lastLogUpdate, now, S, all, [&] { d.logDistance = d.tripDistance = NAN; });
 
+    // ---- Signal K slots ----
+    // By their own clock only, also when everything else has gone silent: a
+    // slot may well hold something that is sent once in 30 s.
+    for (int i = 0; i < DataModel::SK_N; i++)
+        expire(d.skStamp[i], now, SK_SLOT_STALE_MS, false, [&] { d.skVal[i] = NAN; });
+
     // ---- Route, pilot commands, stereo ----
     expire(d.lastNavUpdate, now, V, all, [&] {
         d.navActive = false;
@@ -222,6 +228,7 @@ uint32_t lastDataMs(const DataModel &d, const char **which) {
         consider(d.batteries[i].lastUpdate, "battery bank");
         consider(d.batteries[i].lastStatusUpdate, "battery state");
     }
+    for (int i = 0; i < DataModel::SK_N; i++) consider(d.skStamp[i], "Signal K");
     // A report that found no room in a full table stamps no row, and the bus is
     // anything but silent while hundreds of those arrive.
     consider(d.lastAisRx, "AIS");

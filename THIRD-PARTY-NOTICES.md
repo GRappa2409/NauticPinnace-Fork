@@ -424,7 +424,7 @@ Used in two forms:
 
 * the `lv_font_montserrat_*` fonts built into LVGL (10–48 px),
 * the bitmap fonts generated in this project:
-  `src/display/fonts/depth_font_96.c` and `depth_font_192.c`
+  `src/display/fonts/depth_font_96.c`, `depth_font_192.c` and `grid_font_*.c`
   (created with `tools/gen_depth_font.py` from `Montserrat-Medium.ttf`), and the
   `src/display/fonts/latin_suppl_*.c` fallback fonts that supply the umlauts and
   other glyphs the built-in fonts lack (created with
@@ -436,7 +436,7 @@ Used in two forms:
 > with the copyright notice and the licence text**
 > (`LICENSES/OFL-1.1-Montserrat.txt`). Montserrat declares **no Reserved Font
 > Name** — its copyright line names none — so the OFL's renaming condition does
-> not apply to it; the generated fonts carry their own names (`depth_font_*`,
+> not apply to it; the generated fonts carry their own names (`depth_font_*`, `grid_font_*`,
 > `latin_suppl_*`) anyway.
 
 ### Font Awesome Free 5.9.0

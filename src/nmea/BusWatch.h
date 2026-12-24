@@ -40,6 +40,7 @@ namespace BusWatch {
 constexpr uint32_t VALUE_STALE_MS     = 10000;    // per value, the default
 constexpr uint32_t SLOW_STALE_MS      = 30000;    // env, log, tanks, batteries, stereo
 constexpr uint32_t VARIATION_STALE_MS = 600000;   // changes over years, sent rarely
+constexpr uint32_t SK_SLOT_STALE_MS   = 60000;    // freely chosen Signal K paths: any sender, any rate
 constexpr uint32_t AIS_STALE_MS       = 300000;   // AIS class A reports every 3 min at anchor
 constexpr uint32_t BUS_SILENT_MS      = 10000;    // no data value at all for this long
 constexpr uint32_t BOOT_GRACE_MS      = 10000;    // no warning before this, after start

@@ -1,5 +1,20 @@
 # NauticPinnace
 
+> **This is a fork** of [Ranman86/NauticPinnace](https://github.com/Ranman86/NauticPinnace)
+> (based on 1.3.0) with two additions: values from a **[Signal K](#signal-k)
+> server over WiFi**, and **[larger numbers](#larger-numbers)** in the data grids
+> and the sidebar.
+>
+> | Board | Status of this fork |
+> |---|---|
+> | 5B (1024 × 600) | the board this fork is made for |
+> | 7B (1024 × 600) | **untested** |
+> | 4-inch (480 × 480) | **untested** |
+>
+> The web flasher, the releases and the NMEA 2000 updater linked below install
+> the **original** firmware, without these additions. Build this fork yourself,
+> see [Building](#building).
+
 A DIY **NMEA 2000 instrument display** for sailing yachts, running on three
 **Waveshare ESP32-S3** touch boards: the 4-inch (480 × 480) and the two
 1024 × 600 panels, 7-inch and 5-inch (see [Hardware](#hardware)).
@@ -17,8 +32,8 @@ bus-powered instrument network without a single chartplotter involved.
 (Pronounced "PINN-iss", if you want to sound salty.)
 
 It requires an NMEA 2000 backbone (Raymarine SeaTalk-ng works with an adapter
-cable — it is NMEA 2000 with proprietary connectors). There is no NMEA 0183
-or classic SeaTalk input.
+cable — it is NMEA 2000 with proprietary connectors), or in this fork a Signal K
+server on WiFi. There is no NMEA 0183 or classic SeaTalk input.
 
 What changed between releases is in [CHANGELOG.md](CHANGELOG.md). The version
 a device is actually running is on its boot screen, under **Update** in the web
@@ -683,6 +698,9 @@ pressure trend - which stop where the data stopped. `/api/data` reports the
 state as `bus` (`starting`, `ok`, `silent`, `never`, or `demo` while demo
 data runs) and `busQuietS` (seconds without data while silent).
 
+With a [Signal K](#signal-k) server set up, both sources count: the strip then
+reads "NO DATA: NMEA 2000 / SIGNAL K" and appears when neither delivers.
+
 ### Wind: apparent in, true wind computed
 
 A boat measures one wind: the **apparent** wind at the masthead (PGN 130306,
@@ -989,6 +1007,59 @@ no USB cable, no laptop in the boat's network. The protocol is specified in
   rollback above.
 
 ---
+
+## Signal K
+
+*(This fork. Untested on the 4-inch and the 7B.)*
+
+The display can read values from a [Signal K](https://signalk.org) server over
+WiFi, instead of or next to the NMEA 2000 bus. Set it up in the web interface,
+tab **Signal K**: address and port of the server (3000 by default), and an
+access token if the server does not allow read access without a login. The tab
+shows whether the connection stands. The display must be in the same network as
+the server (WiFi tab, client mode).
+
+- **What is shown.** Position, SOG, COG, heading, STW, variation, rate of turn,
+  attitude, log, wind, depth (below transducer, keel or surface), water and air
+  temperature, humidity, pressure, rudder, one engine, batteries, tanks,
+  distance, bearing and VMG to the waypoint - on every screen that shows them.
+- **Your own values.** Eight free slots take any numeric path, for instance
+  `environment.inside.temperature`, with a unit conversion. They appear in the
+  field lists of the data grids and the sidebar.
+- **NMEA 2000 comes first.** A value the bus has delivered in the last 5 seconds
+  is never overwritten; Signal K fills in the rest, and takes over when the bus
+  goes quiet.
+- **Old values stay out.** After connecting, a Signal K server first sends the
+  last value it knows for every path, however old. The display compares the
+  timestamps and drops what is not current. From then on values go blank after
+  10 or 30 seconds without a reading, like bus values; the free slots after 60.
+- **Calibration** (Devices tab) applies as it does to bus values. If the server
+  already corrects a value, leave the setting neutral here. The depth offset is
+  used only with "below transducer".
+- **Not from Signal K:** AIS, autopilot, stereo, the clock, and the cross-track
+  error, whose sign is not handled the same way everywhere.
+
+The connection is plain `ws://`, without encryption, and the display only
+reads. The token is stored in clear text and is part of the exported
+configuration, like the WiFi password.
+
+`/api/data` reports the connection as `sk`, refused old readings as `skStale`
+and the slots as `skSlots`. The simulator checks protocol, units and the
+freshness rules with `--signalk-selftest`.
+
+## Larger numbers
+
+*(This fork. Untested on the 4-inch and the 7B.)*
+
+Data grids and the sidebar of the 1024 × 600 boards pick the largest digits that
+fit the field, up to 224 px, so fewer fields mean larger numbers. **Number size**
+in the grid's settings and next to the sidebar's field count offers three smaller
+steps; "Classic" is the original layout. New layouts: 2 × 1, 3 × 1 and 3 × 2
+(rows × columns). Latitude and longitude in degrees and minutes keep the original
+size.
+
+The large fonts are stored packed (`src/display/fonts/packed_font.c`): on the 7B
+and 5B, read-only data is copied into PSRAM, which has no room to spare.
 
 ## Watchdog
 

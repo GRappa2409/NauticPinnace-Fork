@@ -34,6 +34,9 @@
     /* seconds is appended in code behind BANNER_SINCE.                         */ \
     X(BANNER_NO_BUS_DATA,   "KEINE DATEN VOM NMEA-2000-BUS",                      \
                             "NO DATA FROM NMEA 2000 BUS")                         \
+    /* The same strip when a Signal K server is set up as a second source.      */ \
+    X(BANNER_NO_DATA,       "KEINE DATEN: NMEA 2000 / SIGNAL K",                  \
+                            "NO DATA: NMEA 2000 / SIGNAL K")                      \
     X(BANNER_SINCE,         "seit",                     "for")                    \
     /* Anchor watch armed, but no current position: it cannot see a drag.     */ \
     X(BANNER_ANCHOR_NO_POS, "ANKERWACHE OHNE POSITION", "ANCHOR WATCH: NO FIX")   \

@@ -11,6 +11,24 @@ is actually running.
 Entries are marked with the boards they apply to. Unmarked entries apply to all
 three.
 
+## [Unreleased] - Signal K fork
+
+Untested on the 4-inch and the 7B.
+
+### Added
+
+- Values from a Signal K server over WiFi, next to or instead of NMEA 2000, with eight freely chosen paths for data grids and the sidebar. New web interface tab "Signal K", config group `signalk`. See README, "Signal K".
+
+- Data grids and the 1024x600 sidebar size their numbers to the field, up to 224 px. "Number size" (config key `size` of a grid and of `sidebar`) picks a smaller step or the original layout. **Existing grids change their look after the update;** "Classic" brings the old one back. New grid layouts 2 x 1, 3 x 1 and 3 x 2.
+
+- **(Simulator)** `--signalk-selftest` checks the Signal K client.
+
+### Changed
+
+- The large digit fonts are stored packed and take about 40 KB instead of 110 KB, with four more sizes. On the 7B and 5B that is PSRAM.
+
+- The amber strip names both sources when a Signal K server is set up.
+
 ## [1.3.0] - 2026-11-27
 
 ### Added
