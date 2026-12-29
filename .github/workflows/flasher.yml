@@ -46,7 +46,10 @@ jobs:
             !~/.platformio/build
           key: pio-${{ matrix.board }}-${{ hashFiles('platformio.ini', 'sdkconfig.defaults') }}
       - name: Install PlatformIO
-        run: pip install platformio
+        # Pinned: this version brings the SCons that the 7B/5B platform wants.
+        # With 6.2 the platform deletes SCons while it runs, and the first
+        # build step fails every time (SCons.Tool.FortranCommon).
+        run: pip install platformio==6.1.19
       - name: Firmware
         # On a fresh machine the first 7B/5B run can stop with "No module named
         # SCons.Tool.FortranCommon"; the second one goes through

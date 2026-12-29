@@ -62,6 +62,12 @@ That is not fatal — flashing the right one fixes it — but there is no warnin
 before it happens.
 </div>
 
+<div class="card" id="ota">
+  <strong data-t="uh">Update over WiFi, without USB</strong>
+  <p class="hint" data-t="up">For a display that already runs 1.3.0 or later. Settings stay. Download both files for your board, then in the web interface of the display, tab Update: first the firmware, and once "Checking update" has gone from the display, the web interface.</p>
+  <ul id="otalist"></ul>
+</div>
+
 <div class="card" id="setup">
   <strong data-t="h">WiFi (optional)</strong>
   <p class="hint" data-t="p">Filled in here, the display joins your network on its first start and nothing has to be typed on it. Leave it empty to set up WiFi later on the display.</p>
@@ -150,6 +156,7 @@ the <a href="https://github.com/Ranman86/NauticPinnace#readme">README</a>.</p>
 // URLs, because the extra part exists only in this browser.
 const SETUP_OFFSET = 0xA0F000, SECTOR = 4096;
 const DE = {
+  uh:'Update über WLAN, ohne USB', up:'Für Displays, auf denen schon 1.3.0 oder neuer läuft. Die Einstellungen bleiben erhalten. Lade beide Dateien für dein Board herunter und öffne in der Weboberfläche des Displays den Reiter „Update“: zuerst die Firmware, und wenn „Update wird geprüft“ vom Display verschwunden ist, die Weboberfläche.',
   h:'WLAN (optional)', p:'Hier eingetragen, verbindet sich das Display beim ersten Start mit deinem Netz, und du musst nichts darauf tippen. Leer lassen, um WLAN später am Display einzurichten.',
   ssid:'Netzwerkname (SSID)', pass:'Passwort', show:'Passwort anzeigen', sk:'Signal-K-Server (optional)',
   priv:'Netzwerkname und Passwort bleiben in diesem Browser und gehen über das USB-Kabel ans Display, nicht an einen Server. Nur Netze mit 2,4 GHz.',
@@ -227,6 +234,11 @@ async function loadManifests() {
     } catch (e) {}
   }));
   $('noimg').hidden = Object.keys(manifests).length > 0;
+  const names = { '5b':german ? '5 Zoll (5B)' : '5-inch (5B)', '7b':german ? '7 Zoll (7B, ungetestet)' : '7-inch (7B, untested)', '4':german ? '4 Zoll (ungetestet)' : '4-inch (untested)' };
+  $('otalist').innerHTML = ['5b','7b','4'].filter(k => manifests[k]).map(k => `<li><strong>${names[k]}</strong>, ${manifests[k].version}:
+    <a href="flash/${k}/firmware.bin" download="firmware-signalk-${k}.bin">1. Firmware</a> ·
+    <a href="flash/${k}/index.html.gz" download="index.html.gz">2. ${german ? 'Weboberfläche' : 'Web interface'}</a></li>`).join('');
+  $('ota').hidden = !$('otalist').innerHTML;
   refresh();
 }
 ['ssid','pass','skhost'].forEach(id => $(id).addEventListener('input', refresh));

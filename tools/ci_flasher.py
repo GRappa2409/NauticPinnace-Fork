@@ -17,6 +17,7 @@ import sys
 
 import gen_web_flasher as g
 import psram_budget
+import release_checks
 
 
 def main():
@@ -33,6 +34,18 @@ def main():
         if not os.path.isfile(src):
             sys.exit('missing: %s' % src)
         shutil.copy(src, os.path.join(a.out, fn))
+    # For the update over WiFi: firmware.bin above and the web interface.
+    shutil.copy(os.path.join(g.ROOT, 'data', 'index.html.gz'), a.out)
+    # An image for the wrong board, or one linked with the stock Arduino
+    # libraries, must not reach the page.
+    fw = os.path.join(build, 'firmware.bin')
+    problems = (release_checks.check_version(fw)
+                + release_checks.check_descriptor(fw, a.board)
+                + release_checks.check_hw_aes(fw, a.board))
+    if a.board != '4':
+        problems += release_checks.check_hybrid_libs(g.PIO_CORE)
+    if problems:
+        sys.exit('\n'.join(problems))
     manifest = {
         'name': 'NauticPinnace %s (Signal K)' % board['label'].split('(')[0].strip(),
         'version': g.fw_version(),

@@ -240,6 +240,13 @@ display over USB, in a flash sector of their own that the first start reads and
 erases (`src/config/SetupBlob.h`). The page can also write only these settings to
 a display that already runs this fork.
 
+**Update over WiFi, without USB:** the page also links `firmware.bin` and
+`index.html.gz` for each board. On a display running 1.3.0 or later, install
+them in the web interface, tab **Update**: first the firmware, then, once
+"Checking update" has gone from the display, the web interface. Settings stay.
+From 1.2.0 or older, install the original 1.3.0 first. This fork shows its
+version as `1.3.0-sk1`.
+
 After that, tap the gear on the display: it shows its address as text and QR
 code. Open it on a tablet or PC in the same network and set up everything else
 there. The **Display** tab draws the data grids and the sidebar to scale while

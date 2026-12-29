@@ -25,6 +25,8 @@ Untested on the 4-inch and the 7B.
 
 - A GitHub Actions workflow builds all three boards and publishes the browser flasher on GitHub Pages.
 
+- The flasher page links the files for an update over WiFi. The firmware reports itself as `1.3.0-sk1`.
+
 - The web interface draws the data grids and the sidebar to scale while they are edited.
 
 - **(Simulator)** `--signalk-selftest` checks the Signal K client, and with `--setup-sector` a settings sector written by the flasher page.
