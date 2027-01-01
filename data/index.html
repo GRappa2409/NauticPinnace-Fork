@@ -295,6 +295,12 @@ textarea{background:var(--input-bg);border:1px solid var(--border);color:var(--c
       Hotspot meldet – in Europa Kanäle 1–13. „Standard“ lässt das Gerät wie bisher.
       Bei Fahrt in ein anderes Land anpassen.
     </p>
+    <div class="form-row">
+      <label data-i18n="F_FIXHOST">Feste Adresse: letzte Zahl</label>
+      <input id="wifi-fixhost" type="number" min="1" max="254" step="1" inputmode="numeric"
+             data-i18n-placeholder="PH_FIXHOST" placeholder="leer = vom Router" oninput="renderFixHost()">
+    </div>
+    <p id="wifi-fixhost-hint" style="font-size:.8rem;color:var(--text-muted);margin:-6px 0 12px"></p>
     <div class="actions">
       <button class="btn btn-primary" onclick="saveWifi()" data-i18n="BTN_SAVE_RESTART">Speichern &amp; Neustart</button>
     </div>
@@ -886,6 +892,14 @@ F_PASSWORD:'Passwort',
 PH_PASS_OPEN:'(leer = offen)',
 BTN_SAVE_RESTART:'Speichern & Neustart',
 F_COUNTRY:'Ländercode',
+F_FIXHOST:'Feste Adresse: letzte Zahl',
+PH_FIXHOST:'leer = vom Router',
+FIX_HINT:'Für Router ohne feste Adressvergabe, nur im Modus „Client“. Das Display übernimmt Netz und Router wie bisher und ersetzt nur die letzte Zahl seiner Adresse. Nimm eine hohe Zahl, die kein anderes Gerät hat, zum Beispiel 240.',
+FIX_NEXT:'Nach dem Neustart erreichbar unter {ip}.',
+FIX_OK:'Die feste Adresse ist aktiv.',
+FIX_TAKEN:'Nicht aktiv: Ein anderes Gerät benutzt diese Adresse schon. Bitte eine andere Zahl wählen.',
+FIX_UNSUITABLE:'Nicht aktiv: In diesem Netz geht diese Zahl nicht. Bitte eine andere wählen.',
+FIX_BAD:'Die letzte Zahl der Adresse muss zwischen 1 und 254 liegen.',
 CC_DEFAULT:'Standard (wie bisher)',
 CC_HINT:'Legt fest, auf welchen WLAN-Kanälen das Gerät aktiv sucht und welches Land der eigene Hotspot meldet – in Europa Kanäle 1–13. „Standard“ lässt das Gerät wie bisher. Bei Fahrt in ein anderes Land anpassen.',
 CC_ACTIVE:'Aktiv: {name} ({cc}), Kanäle {a}–{b}.',
@@ -1325,6 +1339,14 @@ F_PASSWORD:'Password',
 PH_PASS_OPEN:'(empty = open)',
 BTN_SAVE_RESTART:'Save & restart',
 F_COUNTRY:'Country code',
+F_FIXHOST:'Fixed address: last number',
+PH_FIXHOST:'empty = from the router',
+FIX_HINT:'For routers that cannot reserve an address, client mode only. The display takes network and router as before and replaces only the last number of its address. Pick a high number no other device has, for example 240.',
+FIX_NEXT:'After the restart it is at {ip}.',
+FIX_OK:'The fixed address is active.',
+FIX_TAKEN:'Not active: another device already uses this address. Please pick another number.',
+FIX_UNSUITABLE:'Not active: this number is not possible in this network. Please pick another one.',
+FIX_BAD:'The last number of the address must be between 1 and 254.',
 CC_DEFAULT:'Default (unchanged)',
 CC_HINT:'Sets which WiFi channels the device scans actively and which country its own hotspot announces – channels 1–13 in Europe. "Default" leaves the device as it was. Change it when you sail to another country.',
 CC_ACTIVE:'Active: {name} ({cc}), channels {a}–{b}.',
@@ -1761,6 +1783,7 @@ function relabelUi() {
   const dm = document.getElementById('demo-mode');
   if (dm) demoToggle(dm.checked);
   renderWifiCountry();
+  renderFixHost();
   if (document.getElementById('screenOrderList')) renderScreenList();
   renderSidebarCfg();
   renderSkLive();
@@ -1987,6 +2010,8 @@ function populateForm() {
   setVal('wifi-pass',    cfg.wifi?.password??'');
   renderWifiCountry();                                 // options first, then the value
   setVal('wifi-country', WIFI_CC.includes(cfg.wifi?.country) ? cfg.wifi.country : '');
+  setVal('wifi-fixhost', cfg.wifi?.fixed_host || '');
+  renderFixHost();
   setVal('disp-bright',  cfg.display?.brightness??200);
   setVal('disp-rot',     cfg.display?.rotation??0);
   setVal('coord-fmt',    cfg.display?.coord_fmt??1);   // default: degrees and minutes
@@ -3049,12 +3074,31 @@ function renderWifiCountry() {
   // line may break after an en dash, and on a phone "channels 1–" / "13." did.
   hint.textContent = s.replace(/(\d)–(\d)/g, '$1–' + String.fromCharCode(0x2060) + '$2');
 }
+// Fixed address (WiFi tab): what the number means in the network the display is
+// in now (/api/info wifi.ip), and whether the saved one came into effect.
+let wifiNow = null;
+function renderFixHost() {
+  const hint = document.getElementById('wifi-fixhost-hint');
+  if (!hint) return;
+  const n = v('wifi-fixhost').trim(), saved = cfg?.wifi?.fixed_host || 0;
+  let s = t('FIX_HINT');
+  if (n && !fixHostOk(n)) s += ' ' + t('FIX_BAD');
+  else if (n && +n === saved && wifiNow?.fixedIp === 'ok') s += ' ' + t('FIX_OK');
+  else if (n && +n === saved && wifiNow?.fixedIp === 'taken') s += ' ' + t('FIX_TAKEN');
+  else if (n && +n === saved && wifiNow?.fixedIp === 'unsuitable') s += ' ' + t('FIX_UNSUITABLE');
+  else if (n && wifiNow?.staUp && /^\d+\.\d+\.\d+\.\d+$/.test(wifiNow.ip || ''))
+    s += ' ' + t('FIX_NEXT').replace('{ip}', 'http://' + wifiNow.ip.replace(/\d+$/, +n));
+  hint.textContent = s;
+}
+const fixHostOk = n => /^\d{1,3}$/.test(n) && +n >= 1 && +n <= 254;
 async function saveWifi() {
+  const fix = v('wifi-fixhost').trim();
+  if (fix && !fixHostOk(fix)) { toast(t('FIX_BAD'), true); return; }
   // enabled:true explicitly — this patch REPLACES the whole wifi object, and
   // saving credentials here is a request to have the radio on.
   const patch = { wifi:{ ssid:v('wifi-ssid'), password:v('wifi-pass'),
                          ap_mode: v('wifi-mode')==='true', enabled:true,
-                         country: v('wifi-country') }};
+                         country: v('wifi-country'), fixed_host: fix ? +fix : 0 }};
   const r = await postPatch(patch);
   if (r?.ok) { toast(t('TOAST_SAVED_RESTART')); setTimeout(()=>requestRestart(),1500); }
   else toast(t('TOAST_ERROR'),true);
@@ -3564,6 +3608,8 @@ async function loadInfo() {
     applyWdampLimits(i.limits?.wind_damp_s);   // Devices tab: damping min/max/default
     wifiCountryNow = i.wifi?.country || null;  // WiFi tab: the active line of the hint
     renderWifiCountry();
+    wifiNow = i.wifi || null;
+    renderFixHost();
     document.getElementById('fw-version').textContent = 'v' + i.version;
     const bits = [];
     if (i.board) { bits.push(i.board); boardIs600 = !/480x480/.test(i.board); renderSidebarCfg(); refreshPreviews(); }

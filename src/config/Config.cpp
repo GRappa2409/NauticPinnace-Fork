@@ -58,12 +58,14 @@ static void wifiBackupStore(const AppConfig &cfg) {
         p.getString("pass") != cfg.wifiPassword ||
         p.getBool("en", false) != cfg.wifiEnabled ||
         p.getBool("ap", true)  != cfg.apMode ||
+        p.getUChar("fix", 0) != cfg.wifiFixedHost ||
         (p.isKey("cc") ? p.getString("cc") : String()) != cfg.wifiCountry) {
         p.putString("ssid", cfg.wifiSsid);
         p.putString("pass", cfg.wifiPassword);
         p.putBool("en", cfg.wifiEnabled);
         p.putBool("ap", cfg.apMode);
         p.putString("cc", cfg.wifiCountry);
+        p.putUChar("fix", cfg.wifiFixedHost);
     }
     p.end();
 }
@@ -77,6 +79,7 @@ static bool wifiBackupRestore(AppConfig &cfg) {
     strlcpy(cfg.wifiPassword, p.getString("pass").c_str(), sizeof(cfg.wifiPassword));
     cfg.wifiEnabled = p.getBool("en", false);
     cfg.apMode      = p.getBool("ap", true);
+    { const uint8_t h = p.getUChar("fix", 0); cfg.wifiFixedHost = h < 255 ? h : 0; }
     if (p.isKey("cc")) {            // absent in a backup from before the setting
         String cc = p.getString("cc");
         if (wifiCountryValid(cc.c_str()))
@@ -284,6 +287,7 @@ String Config::toJson() const {
     doc["wifi"]["ap_mode"]  = cfg.apMode;
     doc["wifi"]["enabled"]  = cfg.wifiEnabled;
     doc["wifi"]["country"]  = cfg.wifiCountry;   // "" = default, written as well
+    doc["wifi"]["fixed_host"] = cfg.wifiFixedHost;   // 0 = assigned by the router
     doc["wifi"]["ap_pass"]  = cfg.apPass;
     doc["license_ok"]       = cfg.licenseAccepted;
     doc["ui"]["lang"]       = cfg.lang;
@@ -539,6 +543,10 @@ bool Config::fromJson(const String &json) {
         const char *cc = doc["wifi"]["country"];
         if (wifiCountryValid(cc)) strlcpy(cfg.wifiCountry, cc, sizeof(cfg.wifiCountry));
         else                      cfg.wifiCountry[0] = 0;
+    }
+    if (doc["wifi"]["fixed_host"].is<int>()) {
+        const int h = doc["wifi"]["fixed_host"];
+        cfg.wifiFixedHost = h >= 1 && h <= 254 ? (uint8_t)h : 0;
     }
     if (doc["wifi"]["ap_pass"].is<const char*>()) strlcpy(cfg.apPass, doc["wifi"]["ap_pass"], sizeof(cfg.apPass));
     cfg.licenseAccepted = doc["license_ok"] | cfg.licenseAccepted;

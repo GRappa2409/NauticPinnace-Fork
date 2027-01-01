@@ -23,7 +23,7 @@
 // ============================================================================
 
 // This fork: the version of the original it is based on, plus "-skN".
-#define FW_VERSION      "1.3.0-sk4"
+#define FW_VERSION      "1.3.0-sk5"
 
 // Model version reported alongside it on the bus. This describes the HARDWARE
 // generation, not the software, and therefore moves only when a new board

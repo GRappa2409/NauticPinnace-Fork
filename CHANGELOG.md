@@ -21,11 +21,13 @@ Untested on the 4-inch and the 7B.
 
 - Data grids and the 1024x600 sidebar size their numbers to the field, up to 224 px. "Number size" (config key `size` of a grid and of `sidebar`) picks a smaller step or the original layout. **Existing grids change their look after the update;** "Classic" brings the old one back. New grid layouts 2 x 1, 3 x 1 and 3 x 2.
 
+- Fixed address for routers that cannot reserve one (WiFi tab, config key `wifi.fixed_host`): the last number of the address. Network, router and DNS still come from DHCP; the display keeps the assigned address when another device already has the wanted one. `/api/info` reports `wifi.ip` and `wifi.fixedIp`.
+
 - The browser flasher takes the WiFi network, and optionally the Signal K server, before flashing, and can change only these on a display that runs this fork.
 
 - A GitHub Actions workflow builds all three boards and publishes the browser flasher on GitHub Pages.
 
-- The flasher page links the files for an update over WiFi. The firmware reports itself as `1.3.0-sk4`.
+- The flasher page links the files for an update over WiFi. The firmware reports itself as `1.3.0-sk5`.
 
 - The web interface draws the data grids and the sidebar to scale while they are edited.
 

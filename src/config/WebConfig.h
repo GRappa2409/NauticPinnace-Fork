@@ -63,6 +63,10 @@ public:
     uint8_t bootScanAuth()    const { return _scanAuth; }
     uint16_t fallbackRetries() const { return _fbTries; }
     uint16_t reconnects() const { return _reconnects; }
+    // The fixed address (wifi.fixed_host): "off", "pending", "ok", "taken"
+    // (another device has it) or "unsuitable" (not a 255.255.255.0 network, or
+    // it is the router's own address). Not "ok": the router's address stays.
+    const char *fixedIpState() const;
     // A retry is due but waits, because a client is on the own hotspot.
     bool    fallbackDeferred() const { return _fbActive && _fbDeferLog; }
     // Seconds to the next background attempt; 0 while one runs, while one is
@@ -145,6 +149,13 @@ private:
     uint32_t _lastProbe    = 0;       // millis of the last gateway ping
     uint8_t  _probeMisses  = 0;       // consecutive failed probes
     void     probeGateway();          // sends one ping, read at the next probe
+
+    // ---- fixed address (wifi.fixed_host) ----
+    enum class FixedIp : uint8_t { Pending, Ok, Taken, Unsuitable };
+    FixedIp  _fixed        = FixedIp::Pending;
+    uint8_t  _fixedTries   = 0;       // ARP questions asked so far
+    void     fixedIpStep();           // from loop(), while the link is up
+    void     fixedIpReset();          // before a new join: back to DHCP
     void     forceReassoc(const char *why);
 
     void setupRoutes();

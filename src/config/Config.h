@@ -165,6 +165,12 @@ struct AppConfig {
     // NVS mirror of the WiFi section (Config.cpp, 1024x600) does not bring it
     // back - it is restored only into a config without an SSID.
     char     wifiCountry[3]   = "";
+    // Fixed address in the joined network (wifi.fixed_host): the last number of
+    // the IPv4 address, 1-254, 0 = whatever the router assigns. Only the last
+    // number, because the network itself still comes from DHCP: a wrong entry
+    // or another network can then not lock the display out. See fixedIpStep()
+    // in WebConfig.cpp.
+    uint8_t  wifiFixedHost    = 0;
 
     // UI language: "de" or "en". Drives both the panel and the WebUI.
     // Default "en": a fresh device boots in English and asks for the language

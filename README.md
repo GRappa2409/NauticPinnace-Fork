@@ -245,7 +245,7 @@ a display that already runs this fork.
 them in the web interface, tab **Update**: first the firmware, then, once
 "Checking update" has gone from the display, the web interface. Settings stay.
 From 1.2.0 or older, install the original 1.3.0 first. This fork shows its
-version as `1.3.0-sk4`.
+version as `1.3.0-sk5`.
 
 After that, tap the gear on the display: it shows its address as text and QR
 code. Open it on a tablet or PC in the same network and set up everything else
@@ -580,6 +580,10 @@ country under **WiFi** and the display scans that country's channels
 actively — 1–13 in Europe, so a hidden network on channel 12 or 13 is found
 too — and its hotspot announces that country. Change it when you sail to
 another country. A rollback to an older firmware resets it to *Default*.
+
+**Fixed address.** For routers that cannot reserve one: enter the last number of
+the address under **WiFi**, for example 240. The display still takes the network
+from the router and replaces only that number, unless another device has it.
 
 The web UI has these tabs:
 

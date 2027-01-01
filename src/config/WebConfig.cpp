@@ -576,28 +576,108 @@ static void probeCollect() {
     }
 }
 
-void WebConfig::probeGateway() {
-    IPAddress gw = WiFi.gatewayIP();
-    s_probedGw = (uint32_t)gw;
-    if (s_probedGw == 0) return;               // no gateway - nothing to probe
-
+// One echo request. The answer is only looked at for PROBE_ID.
+static bool sendPing(uint32_t ip, uint16_t id, uint16_t seq) {
     if (s_probeSock < 0) s_probeSock = lwip_socket(AF_INET, SOCK_RAW, IPPROTO_ICMP);
-    s_probeGotReply = false;
-    if (s_probeSock < 0) return;               // counts as a miss, like a lost reply
+    if (s_probeSock < 0) return false;
 
     icmp_echo_hdr pkt = {};
     ICMPH_TYPE_SET(&pkt, ICMP_ECHO);
     ICMPH_CODE_SET(&pkt, 0);
-    pkt.id     = PROBE_ID;
-    pkt.seqno  = htons(++s_probeSeq);
+    pkt.id     = id;
+    pkt.seqno  = htons(seq);
     pkt.chksum = inet_chksum(&pkt, sizeof(pkt));
 
     sockaddr_in to = {};
     to.sin_family      = AF_INET;
-    to.sin_addr.s_addr = (uint32_t)gw;
+    to.sin_addr.s_addr = ip;
     if (lwip_sendto(s_probeSock, &pkt, sizeof(pkt), 0, (sockaddr *)&to, sizeof(to)) < 0) {
         lwip_close(s_probeSock);               // a fresh one for the next probe
         s_probeSock = -1;
+        return false;
+    }
+    return true;
+}
+
+void WebConfig::probeGateway() {
+    IPAddress gw = WiFi.gatewayIP();
+    s_probedGw = (uint32_t)gw;
+    if (s_probedGw == 0) return;               // no gateway - nothing to probe
+    s_probeGotReply = false;
+    sendPing(s_probedGw, PROBE_ID, ++s_probeSeq);   // not sent counts as a miss, like a lost reply
+}
+
+// ---- fixed address -------------------------------------------------------------
+// For routers that cannot reserve an address. The display joins with DHCP as
+// always, which gives it network, router and DNS; then it swaps only the last
+// number of its address for wifi.fixed_host. So it stays reachable in whatever
+// network it is in, and costs no memory worth mentioning (mDNS would).
+//
+// Before that it asks the network whether somebody has the address: a ping,
+// of which only the ARP answer counts, because phones answer ARP but not
+// always pings. Three questions, one per pass of loop() (2 s), then it is free.
+#include "lwip/etharp.h"
+#include "lwip/netif.h"
+#include "lwip/tcpip.h"
+
+static bool arpKnows(uint32_t ip) {
+    ip4_addr_t a;
+    a.addr = ip;
+    eth_addr *mac = nullptr;
+    const ip4_addr_t *found = nullptr;
+    LOCK_TCPIP_CORE();
+    const bool known = netif_default && etharp_find_addr(netif_default, &a, &mac, &found) >= 0;
+    UNLOCK_TCPIP_CORE();
+    return known;
+}
+
+void WebConfig::fixedIpStep() {
+    const uint8_t host = appConfig.cfg.wifiFixedHost;
+    if (!host || _fixed != FixedIp::Pending) return;
+
+    const IPAddress ip = WiFi.localIP(), gw = WiFi.gatewayIP(), mask = WiFi.subnetMask();
+    const IPAddress want(ip[0], ip[1], ip[2], host);
+    if (ip == want) { _fixed = FixedIp::Ok; return; }
+    if (mask != IPAddress(255, 255, 255, 0) || want == gw) {
+        _fixed = FixedIp::Unsuitable;
+        Serial.printf("[wifi] fixed address %s not possible here (router %s, mask %s)\n",
+                      want.toString().c_str(), gw.toString().c_str(), mask.toString().c_str());
+        return;
+    }
+    if (_fixedTries && arpKnows((uint32_t)want)) {
+        _fixed = FixedIp::Taken;
+        Serial.printf("[wifi] fixed address %s is in use by another device - keeping %s\n",
+                      want.toString().c_str(), ip.toString().c_str());
+        return;
+    }
+    if (_fixedTries < 3) {
+        if (sendPing((uint32_t)want, PROBE_ID + 1, _fixedTries)) _fixedTries++;
+        return;
+    }
+    const IPAddress dns1 = WiFi.dnsIP(0), dns2 = WiFi.dnsIP(1);
+    const bool ok = WiFi.config(want, gw, mask, dns1, dns2);
+    _fixed = ok ? FixedIp::Ok : FixedIp::Unsuitable;
+    _lastProbe   = 0;                          // a reply to the old address is no miss
+    _probeMisses = 0;
+    Serial.printf("[wifi] fixed address %s -> %s (the router had assigned %s)\n",
+                  want.toString().c_str(), ok ? "set" : "FAILED", ip.toString().c_str());
+}
+
+void WebConfig::fixedIpReset() {
+    if (!appConfig.cfg.wifiFixedHost) return;
+    const IPAddress none(0, 0, 0, 0);
+    if (_fixed == FixedIp::Ok) WiFi.config(none, none, none, none, none);   // DHCP again
+    _fixed      = FixedIp::Pending;
+    _fixedTries = 0;
+}
+
+const char *WebConfig::fixedIpState() const {
+    if (!appConfig.cfg.wifiFixedHost) return "off";
+    switch (_fixed) {
+        case FixedIp::Ok:         return "ok";
+        case FixedIp::Taken:      return "taken";
+        case FixedIp::Unsuitable: return "unsuitable";
+        default:                  return "pending";
     }
 }
 
@@ -658,6 +738,7 @@ void WebConfig::forceReassoc(const char *why) {
     applyWifiCountry();   // disconnect(true) dropped it with the WiFi init
     WiFi.setSleep(false);
     WiFi.setAutoReconnect(true);
+    fixedIpReset();
     WiFi.begin(appConfig.cfg.wifiSsid, appConfig.cfg.wifiPassword);
     // Success is detected by the normal supervisor path; the recovery edge
     // there re-asserts esp_wifi_set_ps(WIFI_PS_NONE).
@@ -714,6 +795,7 @@ void WebConfig::loop() {
         _downSince  = 0;
         _retryDelay = 0;
         _nextRetry  = 0;
+        fixedIpStep();
 
         // Status says CONNECTED - but that is exactly what it also says while
         // the data path is dead. Verify end-to-end with a gateway ping every
@@ -782,6 +864,7 @@ void WebConfig::loop() {
     applyWifiCountry();                       // as in forceReassoc()
     WiFi.setSleep(false);
     WiFi.setAutoReconnect(true);
+    fixedIpReset();
     WiFi.begin(appConfig.cfg.wifiSsid, appConfig.cfg.wifiPassword);
 
     // Backoff 3 s → 60 s so a genuinely absent network does not spam the log
@@ -878,6 +961,7 @@ void WebConfig::fallbackLoop() {
     Serial.printf("[wifi] background retry %u to '%s' (fallback for %u s)\n",
                   (unsigned)_fbTries, _ssid, (unsigned)((now - _fbSince) / 1000));
     pinProtocolBG();                          // as the other reconnect paths do
+    fixedIpReset();
     s_fbSeq0 = s_reasonSeq;
     WiFi.begin(_ssid, _pass);
     _fbTrying   = true;
@@ -1056,6 +1140,8 @@ void WebConfig::setupRoutes() {
                 w["channel"] = WiFi.channel();
             }
             w["reconnects"] = webCfg.reconnects();
+            w["ip"]      = WiFi.localIP().toString();
+            w["fixedIp"] = webCfg.fixedIpState();
             // The WiFi country: the setting ("" = default, no call made), and
             // what the WiFi library reports it is using. Careful with the
             // latter under policy "auto" (the default): with the station
