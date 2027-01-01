@@ -38,7 +38,7 @@ Lang i18nLangFromCode(const char *code) {
 const char *i18nLangCode(Lang l) { return l == Lang::EN ? "en" : "de"; }
 
 // Mirrors the FIELDS table in data/index.html — same ids, same wording.
-const char *i18nFieldName(const char *key) {
+static const char *fieldName(const char *key, Lang lang) {
     if (!key || !key[0]) return "";
     struct FieldName { const char *key; StrId id; };
     static const FieldName K[] = {
@@ -53,10 +53,29 @@ const char *i18nFieldName(const char *key) {
         {"cpu", STR_FLD_CPU}, {"ram", STR_FLD_RAM},   // device health (sidebar)
     };
     for (const FieldName &f : K)
-        if (strcmp(f.key, key) == 0) return T(f.id);
+        if (strcmp(f.key, key) == 0) return TL(f.id, lang);
     static const char *const SK[] = { "Signal K 1", "Signal K 2", "Signal K 3", "Signal K 4",
                                       "Signal K 5", "Signal K 6", "Signal K 7", "Signal K 8" };
     if (key[0] == 's' && key[1] == 'k' && key[2] >= '1' && key[2] <= '8' && !key[3])
         return SK[key[2] - '1'];
     return key;   // unknown id: show it raw rather than nothing
+}
+const char *i18nFieldName(const char *key) { return fieldName(key, s_lang); }
+
+const char *i18nFieldLongName(const char *key) {
+    static const struct { const char *key; StrId id; } K[] = {
+        {"sog", STR_FLG_SOG}, {"cog", STR_FLG_COG}, {"hdg", STR_FLG_HDG}, {"stw", STR_FLG_STW},
+        {"awa", STR_FLG_AWA}, {"aws", STR_FLG_AWS}, {"twa", STR_FLG_TWA}, {"tws", STR_FLG_TWS},
+        {"twd", STR_FLG_TWD}, {"rpm", STR_FLG_RPM}, {"battv", STR_FLG_BATTV},
+    };
+    if (key)
+        for (const auto &f : K) if (strcmp(f.key, key) == 0) return T(f.id);
+    return i18nFieldName(key);
+}
+
+bool i18nIsDefaultLabel(const char *key, const char *label) {
+    if (!label || !label[0]) return true;
+    if (!key || !key[0]) return false;
+    return strcmp(label, fieldName(key, Lang::DE)) == 0 ||
+           strcmp(label, fieldName(key, Lang::EN)) == 0;
 }

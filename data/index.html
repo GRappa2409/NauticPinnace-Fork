@@ -1103,6 +1103,7 @@ SAIL_SPI_TYPE:'Vorwindsegel', SAIL_SPI_NONE:'Keins', SAIL_SPI_GORES:'Spinnaker (
 SAIL_SPI_HINT:'Wird nur bei passendem Kurs und Wind gezeigt: Spinnaker ab 100° wahrem Windwinkel, Gennaker von 90° bis 160°.',
 SAIL_CZ:'Code Zero erlauben',
 SAIL_BUTTERFLY:'Butterfly bei Vorwind (Schmetterling)',
+FLG_SOG:'Fahrt über Grund', FLG_COG:'Kurs über Grund', FLG_HDG:'Kompasskurs', FLG_STW:'Fahrt durchs Wasser', FLG_AWA:'Scheinb. Windwinkel', FLG_AWS:'Scheinbarer Wind', FLG_TWA:'Wahrer Windwinkel', FLG_TWS:'Wahrer Wind', FLG_TWD:'Wahre Windrichtung', FLG_RPM:'Motordrehzahl', FLG_BATTV:'Batteriespannung', PV_STB:'Stb', PV_PT:'Bb', SAIL_CORNERS:'Kleine Werte in den Ecken zeigen',
 SAIL_TRACE:'Windverlauf im Instrument', SAIL_TRACE_OFF:'aus', SAIL_TRACE_TWA:'nur wahrer Wind', SAIL_TRACE_AWA:'nur scheinbarer Wind', SAIL_TRACE_BOTH:'wahr + scheinbar', SAIL_WINDLINES:'Windlinien = scheinbarer Wind (sonst wahr)',
 FS_STORM:'Sturmfock',
 FS_JIB:'Fock',
@@ -1541,6 +1542,7 @@ SAIL_SPI_TYPE:'Downwind sail', SAIL_SPI_NONE:'None', SAIL_SPI_GORES:'Spinnaker (
 SAIL_SPI_HINT:'Shown only on a matching course and wind: spinnaker from 100° true wind angle, gennaker from 90° to 160°.',
 SAIL_CZ:'Allow Code Zero',
 SAIL_BUTTERFLY:'Goosewing when running (butterfly)',
+FLG_SOG:'Speed over ground', FLG_COG:'Course over ground', FLG_HDG:'Compass heading', FLG_STW:'Speed through water', FLG_AWA:'Apparent wind angle', FLG_AWS:'Apparent wind', FLG_TWA:'True wind angle', FLG_TWS:'True wind', FLG_TWD:'True wind direction', FLG_RPM:'Engine speed', FLG_BATTV:'Battery voltage', PV_STB:'Stb', PV_PT:'Pt', SAIL_CORNERS:'Show small values in the corners',
 SAIL_TRACE:'Wind history in the instrument', SAIL_TRACE_OFF:'off', SAIL_TRACE_TWA:'true wind only', SAIL_TRACE_AWA:'apparent wind only', SAIL_TRACE_BOTH:'true + apparent', SAIL_WINDLINES:'Wind lines = apparent wind (otherwise true)',
 FS_STORM:'Storm jib',
 FS_JIB:'Jib',
@@ -2143,7 +2145,7 @@ function buildScreenList() {
 
   // fixed-screen inline edit state
   cfgEdits = {
-    sail:   { lwl_m: cfg.sail?.lwl_m ?? 9, spi_type: spiTypeOf(cfg.sail), code_zero: cfg.sail?.code_zero ?? false, foresail_pct: cfg.sail?.foresail_pct ?? 100, butterfly: cfg.sail?.butterfly ?? false, nogo_deg: cfg.sail?.nogo_deg ?? 30, windlines_app: cfg.sail?.windlines_app ?? false, wind_trace: cfg.sail?.wind_trace ?? 0 },
+    sail:   { lwl_m: cfg.sail?.lwl_m ?? 9, spi_type: spiTypeOf(cfg.sail), code_zero: cfg.sail?.code_zero ?? false, foresail_pct: cfg.sail?.foresail_pct ?? 100, butterfly: cfg.sail?.butterfly ?? false, nogo_deg: cfg.sail?.nogo_deg ?? 30, windlines_app: cfg.sail?.windlines_app ?? false, wind_trace: cfg.sail?.wind_trace ?? 0, corners: cfg.sail?.corners ?? false },
     depth:  { alarm: cfg.depth?.alarm ?? 3, unit: cfg.depth?.unit ?? 'm' },
     engine: { rpm_idle: cfg.engine?.rpm_idle ?? 700, rpm_cruise: cfg.engine?.rpm_cruise ?? 2200, rpm_max_cont: cfg.engine?.rpm_max_cont ?? 3000, rpm_max: cfg.engine?.rpm_max ?? 3600 },
     ais:    { range: cfg.ais?.range ?? 5, north_up: cfg.ais?.north_up ?? true, alarm: cfg.ais?.alarm ?? true, cpa: cfg.ais?.cpa ?? 0.5, tcpa: cfg.ais?.tcpa ?? 10 },
@@ -2323,8 +2325,12 @@ function pvCell(r, c, mode, S, click) {
   const smp = (PV_DIGITS[c.pgn] || '000') + (dec ? '.'+'0'.repeat(dec) : '');
   const classic = mode==='classic' || coord;
   const size = classic ? (coord ? S(20) : r.big ? 192 : r.h>S(100) ? 48 : r.h>S(75) ? 48 : S(32)) : pvFit(smp, iw, ih-top, mode);
+  // The sidebar spells its fields out and shows the side of a wind angle as its unit.
+  const sb = click[0]==='sb' && !classic, side = sb && (c.pgn==='awa' || c.pgn==='twa');
+  const long = click[0]==='sb' && ['sog','cog','hdg','stw','awa','aws','twa','tws','twd','rpm','battv'].includes(c.pgn) ? t('FLG_'+c.pgn.toUpperCase()) : '';
+  const own = c.label && !(long && [I18N.de, I18N.en].some(l => l[FIELDS[c.pgn]] === c.label)) ? c.label : '';
   const slotPath = c.pgn?.startsWith('sk') ? 'Signal K '+c.pgn[2] : '';
-  return { r, c, txt, size, classic, coord, cap, top, pad, ih, click, label:c.label || slotPath || (FIELDS[c.pgn] ? t(FIELDS[c.pgn]) : '') };
+  return { r, c, txt, size, classic, coord, cap, top, pad, ih, click, unit:side ? (c.unit ? c.unit+' ' : '')+t(val<0 ? 'PV_PT' : 'PV_STB') : c.unit, label:own || long || slotPath || (FIELDS[c.pgn] ? t(FIELDS[c.pgn]) : '') };
 }
 function pvDraw(cells, col) {
   const rows = {};               // cells of one kind share the smallest size
@@ -2334,7 +2340,7 @@ function pvDraw(cells, col) {
     const w = k.coord ? 0 : pvEm(k.txt)*size, cy = k.classic ? r.y+r.h/2 : r.y+pad+k.top+(k.ih-k.top)/2;
     return `<g style="cursor:pointer" onclick="pvFocus('${k.click[0]}',${k.click[1]})"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="8" fill="${col.surface}" stroke="${col.border}"/>
       <text x="${k.classic ? r.x+r.w/2 : r.x+pad}" y="${r.y+pad+k.cap*.85}" text-anchor="${k.classic?'middle':'start'}" font-size="${k.cap}" fill="${col.textDim}">${esc(k.label)}</text>
-      <text x="${r.x+r.w-pad}" y="${k.classic ? r.y+r.h-pad : r.y+pad+k.cap*.85}" text-anchor="end" font-size="${k.cap}" fill="${col.textDim}">${esc(k.c.unit)}</text>
+      <text x="${r.x+r.w-pad}" y="${k.classic ? r.y+r.h-pad : r.y+pad+k.cap*.85}" text-anchor="end" font-size="${k.cap}" fill="${col.textDim}">${esc(k.unit)}</text>
       ${k.txt ? `<text x="${r.x+r.w/2}" y="${cy+size*.36}" text-anchor="middle" font-size="${size}" font-weight="500" fill="${col.text}"${w ? ` textLength="${w}" lengthAdjust="spacingAndGlyphs"` : ''}>${esc(k.txt)}</text>` : ''}</g>`;
   }).join('');
 }
@@ -2485,6 +2491,7 @@ function screenConfigHtml(s){
       + rowChk(t('SAIL_CZ'), e.code_zero, "setEdit('sail','code_zero',this.checked)")
       + rowChk(t('SAIL_BUTTERFLY'), e.butterfly, "setEdit('sail','butterfly',this.checked)")
       + rowChk(t('SAIL_WINDLINES'), e.windlines_app, "setEdit('sail','windlines_app',this.checked)")
+      + rowChk(t('SAIL_CORNERS'), e.corners, "setEdit('sail','corners',this.checked)")
       + `<div style="${_cfgRow}"><span>${t('SAIL_TRACE')}</span><select onchange="setEdit('sail','wind_trace',+this.value)" style="${_cfgIn}"><option value="0"${e.wind_trace==0?' selected':''}>${t('SAIL_TRACE_OFF')}</option><option value="1"${e.wind_trace==1?' selected':''}>${t('SAIL_TRACE_TWA')}</option><option value="3"${e.wind_trace==3?' selected':''}>${t('SAIL_TRACE_AWA')}</option><option value="2"${e.wind_trace==2?' selected':''}>${t('SAIL_TRACE_BOTH')}</option></select></div>`; }
   if (ty==='depth'){ const e=cfgEdits.depth;
     return rowNum(t('DEPTH_ALARM'), e.alarm, "setEdit('depth','alarm',numIn(this.value))", '0','100','0.5')
@@ -2826,7 +2833,7 @@ async function saveTheme(){
   THEME_SIZES.forEach(s => { const el=document.getElementById('ths-'+s.key); if(el && el.value!=='') sizes[s.key]=+el.value; });
   const fonts={};
   THEME_FONTS.forEach(r => { const el=document.getElementById('thf-'+r.key); if(el) fonts[r.key]=+el.value; });
-  const patch = { theme: { active: v('theme-active'), dark, light, sizes, fonts } };
+  const patch = { theme: { rev: 2, active: v('theme-active'), dark, light, sizes, fonts } };
   const r = await postPatch(patch);
   if (r?.ok) { await api('POST','/api/theme-apply'); toast(t('TOAST_APPLIED')); }
   else toast(t('TOAST_ERROR'),true);
@@ -3106,7 +3113,7 @@ async function saveDisplay() {
         : {}),
     tankcfg, battcfg,
     depth:  { alarm:+e.depth.alarm, unit:e.depth.unit },
-    sail:   { lwl_m:+e.sail.lwl_m, spi_type:e.sail.spi_type, spinnaker:e.sail.spi_type!=='none', code_zero:!!e.sail.code_zero, foresail_pct:+e.sail.foresail_pct, butterfly:!!e.sail.butterfly, nogo_deg:+e.sail.nogo_deg, windlines_app:!!e.sail.windlines_app, wind_trace:+e.sail.wind_trace },
+    sail:   { lwl_m:+e.sail.lwl_m, spi_type:e.sail.spi_type, spinnaker:e.sail.spi_type!=='none', code_zero:!!e.sail.code_zero, foresail_pct:+e.sail.foresail_pct, butterfly:!!e.sail.butterfly, nogo_deg:+e.sail.nogo_deg, windlines_app:!!e.sail.windlines_app, wind_trace:+e.sail.wind_trace, corners:!!e.sail.corners },
     grids,
     // 7B sidebar: send ALL 8 cell slots so the firmware clears trailing ones
     // (shrink-then-grow must not resurrect stale cells).

@@ -25,7 +25,7 @@ Untested on the 4-inch and the 7B.
 
 - A GitHub Actions workflow builds all three boards and publishes the browser flasher on GitHub Pages.
 
-- The flasher page links the files for an update over WiFi. The firmware reports itself as `1.3.0-sk1`.
+- The flasher page links the files for an update over WiFi. The firmware reports itself as `1.3.0-sk2`.
 
 - The web interface draws the data grids and the sidebar to scale while they are edited.
 
@@ -34,6 +34,12 @@ Untested on the 4-inch and the 7B.
 ### Changed
 
 - The large digit fonts are stored packed and take about 40 KB instead of 110 KB, with four more sizes. On the 7B and 5B that is PSRAM.
+
+- The wind page reads from a distance: no small values in the corners on the 1024x600 boards (`sail.corners` brings them back), a larger scale that counts 0 to 120 to either side, a larger apparent-wind pointer with a light rim, heavier hull and sails, and no polar bar without a polar value.
+
+- The light theme has far more contrast. A saved config takes the new colours over, except those that were changed by hand.
+
+- The sidebar spells its fields out ("Fahrt über Grund" instead of "SOG") unless the field has a label of its own, and shows the side of a wind angle ("° Stb") instead of a minus sign.
 
 - The amber strip names both sources when a Signal K server is set up.
 

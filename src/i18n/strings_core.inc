@@ -100,4 +100,16 @@
     X(HEMI_S,               "S",                        "S")                      \
     X(HEMI_E,               "O",                        "E")                      \
     X(HEMI_W,               "W",                        "W")                      \
+    /* Spelled out for the sidebar, where a name stands alone beside one number */ \
+    X(FLG_SOG,              "Fahrt über Grund",         "Speed over ground")      \
+    X(FLG_COG,              "Kurs über Grund",          "Course over ground")     \
+    X(FLG_HDG,              "Kompasskurs",              "Compass heading")        \
+    X(FLG_STW,              "Fahrt durchs Wasser",      "Speed through water")    \
+    X(FLG_AWA,              "Scheinb. Windwinkel",      "Apparent wind angle")    \
+    X(FLG_AWS,              "Scheinbarer Wind",         "Apparent wind")          \
+    X(FLG_TWA,              "Wahrer Windwinkel",        "True wind angle")        \
+    X(FLG_TWS,              "Wahrer Wind",              "True wind")              \
+    X(FLG_TWD,              "Wahre Windrichtung",       "True wind direction")    \
+    X(FLG_RPM,              "Motordrehzahl",            "Engine speed")           \
+    X(FLG_BATTV,            "Batteriespannung",         "Battery voltage")        \
     X(FLD_APTARGET,         "AP Ziel",                  "AP target")

@@ -414,6 +414,13 @@ struct AppConfig {
     // Only the CARD switches: the outer relative-wind ring, the boat symbol and
     // the wind pointers are boat-fixed and must stay aligned with the bow.
     bool  compassNorthUp    = false;
+    // Small values in the corners of the wind page. Off where the sidebar
+    // carries the numbers; the 4-inch board has nothing else to show them.
+#if defined(BOARD_PANEL_1024X600)
+    bool  windCorners       = false;
+#else
+    bool  windCorners       = true;
+#endif
     uint8_t headsailSizePct = 100;     // headsail size percentage (50–150 %), future use
 };
 

@@ -791,7 +791,7 @@ void WindScreen::drawInstrument(float twa, float awa, float tws, float stw, floa
         } else {
             // NaN, not the 0 stand-ins: the corners print "--" for a NaN. Fed the
             // stand-ins they printed "0° Stb" for a wind nobody knew.
-            drawCornerKpis(b, stw, shownTwa, shownAwa, tws);
+            if (appConfig.cfg.windCorners) drawCornerKpis(b, stw, shownTwa, shownAwa, tws);
         }
         PP_END(*s_ppo, WO_PH_KPI);
         drawHeadingBelow(b, hdg);
@@ -809,7 +809,9 @@ void WindScreen::drawInstrument(float twa, float awa, float tws, float stw, floa
         // ── Polar performance bar ─────────────────────────────────────────────
         // Vertical bar on the right side, between the ring and canvas edge.
         // Bar track: x=450..468, y=CY-80..CY+80 (height 160px)
-        if (_centerMode != CenterMode::ATTITUDE) {
+        // Left out while it has nothing to show.
+        const float polar = windPolarSpeed(knownAbs, tws);
+        if (_centerMode != CenterMode::ATTITUDE && !isnan(stw) && !isnan(polar) && polar > 0.1f) {
             // Horizontal performance bar along the bottom, between the AWA (left) and
             // TWS (right) corner fields. Left = 0 %, right = 120 %; fill grows right.
             const float bx0 = 108.f * UI_SF, bx1 = 342.f * UI_SF;   // ~30 % wider than before
@@ -824,9 +826,8 @@ void WindScreen::drawInstrument(float twa, float awa, float tws, float stw, floa
                      (lv_coord_t)bw, (lv_coord_t)bh, &rd);
 
             // Filled portion (0..perf..120 %)
-            float polar = windPolarSpeed(knownAbs, tws);
             char pb[16];
-            if (!isnan(stw) && !isnan(polar) && polar > 0.1f) {
+            {
                 float perf = stw / polar;
                 if (perf > 1.2f) perf = 1.2f;
                 float fillW = perf / 1.2f * bw;
@@ -836,8 +837,6 @@ void WindScreen::drawInstrument(float twa, float awa, float tws, float stw, floa
                 cdLvRect(b, (lv_coord_t)bx0, (lv_coord_t)by,
                          (lv_coord_t)fillW, (lv_coord_t)bh, &rd);
                 snprintf(pb, sizeof(pb), "Polar  %d %%", (int)(perf*100));
-            } else {
-                snprintf(pb, sizeof(pb), "Polar  --");
             }
 
             // 100 % mark (vertical tick)
@@ -984,7 +983,7 @@ void WindScreen::drawZoneRing(float absTwa) {
     lv_draw_line_dsc_t sd; lv_draw_line_dsc_init(&sd);
     sd.color = lv_color_hex(0x000000); sd.width = 1; sd.opa = LV_OPA_30;
     WsBatch b(_canvas);
-    for (int w = 0; w < 360; w += 5) {
+    for (int w = 0; w < 360; w += 10) {
         lv_point_t p1 = wp(CX, CY, R_ZONE_I, (float)w);
         lv_point_t p2 = wp(CX, CY, R_ZONE_O, (float)w);
         lv_point_t pp[2] = { p1, p2 };
@@ -994,6 +993,9 @@ void WindScreen::drawZoneRing(float absTwa) {
 }
 
 // ── Layer 3: Degree ticks + labels ───────────────────────────────────────────
+
+// Largest Montserrat up to 22 design px whose line fits above the rim.
+static const lv_font_t *scaleFont() { return montserratBySize(UI_S(20)); }
 
 void WindScreen::drawTicksAndLabels() {
     WsBatch b(_canvas);   // 36 lines + 9 labels, one draw context (see ctext())
@@ -1005,20 +1007,30 @@ void WindScreen::drawTicksAndLabels() {
         lv_point_t p2 = wp(CX, CY, R_TICK_O, (float)w);
         lv_draw_line_dsc_t ld; lv_draw_line_dsc_init(&ld);
         ld.color = major ? C_TICK_MJ : C_TICK_MN;
-        ld.width = major ? 2 : 1;
+        ld.width = major ? UI_S(3) : UI_S(1);
         ld.opa   = LV_OPA_COVER;
         { lv_point_t _dl[2]={p1,p2}; cdLvLine(b,_dl,2,&ld); }
 
         if (major && (w < 150 || w > 210)) {   // hide 150/180/210 — rudder gauge sits there
+            // The angle off the bow on either side, as the wind values state
+            // it: 60 to port, not 300. Two digits leave room for a font that
+            // reads from the helm.
             char lbl[4];
-            snprintf(lbl, sizeof(lbl), "%03d", w);
-            float a  = w * DEG2RAD;
-            float lx = CX + R_LABEL * sinf(a);
-            float ly = CY - R_LABEL * cosf(a);
-            // Centre text: use a 26-design-px wide box centred on label point
+            snprintf(lbl, sizeof(lbl), "%d", w <= 180 ? w : 360 - w);
+            const lv_font_t *f = scaleFont();
+            lv_point_t ts; lv_txt_get_size(&ts, lbl, f, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+            const float a = w * DEG2RAD, sA = sinf(a), cA = cosf(a);
+            // Digits are about 0.72 of the font size high; push the label out
+            // until its box clears the rim, then back in from the canvas edge.
+            const float hw = ts.x * 0.5f, hh = lv_font_get_line_height(f) * 0.32f;
+            const float r  = R_OUTER + 3.f + fabsf(sA) * hw + fabsf(cA) * hh;
+            float lx = CX + r * sA, ly = CY - r * cA;
+            if (lx - hw < 1.f)      lx = 1.f + hw;
+            if (lx + hw > CW - 1.f) lx = CW - 1.f - hw;
+            if (ly - hh < 1.f)      ly = 1.f + hh;
             PP_LAP_START(lblLap);
-            ctext(b, lx - 13.f * UI_SF, ly - 6.f * UI_SF, 26.f * UI_SF,
-                  FONT_TINY, C_TICK_MJ, LV_TEXT_ALIGN_CENTER, lbl);
+            ctext(b, lx - hw - 2.f, ly - ts.y * 0.5f, ts.x + 4.f,
+                  f, CLR_TEXT, LV_TEXT_ALIGN_CENTER, lbl);
             PP_LAP_STOP(lblLap);
         }
     }
@@ -1232,7 +1244,7 @@ void WindScreen::drawWindLines(float twaDeg) {
     // Each flow line is a chord CLIPPED to the inner circle, so it never paints
     // over the wind rose / ticks. Drawn faint as a background layer (behind boat).
     const float Rin  = R_INNER - 3.f;          // -3 pairs with the (unscaled) 3px inner border
-    const float step = 24.f * UI_SF;
+    const float step = 36.f * UI_SF;
     for (float off = -(Rin - 4.f); off <= (Rin - 4.f); off += step) {
         float half = sqrtf(Rin * Rin - off * off);   // chord half-length inside the circle
         float x1 = CX - half * sinA + off * pX;
@@ -1351,7 +1363,7 @@ void WindScreen::drawBoat(const SailState &sail) {
     }
     fillPolygon(hp, 36, C_INNER, LV_OPA_COVER);
     for (int i = 0; i < 36; i++)
-        linePx(hp[i].x, hp[i].y, hp[(i+1)%36].x, hp[(i+1)%36].y, C_HULL, LV_OPA_COVER, 2);
+        linePx(hp[i].x, hp[i].y, hp[(i+1)%36].x, hp[(i+1)%36].y, C_HULL, LV_OPA_COVER, UI_S(2) + 1);
     PP_END(s_ppB, WB_PH_HULL);
 
 
@@ -1377,7 +1389,7 @@ void WindScreen::drawBoat(const SailState &sail) {
 
     lv_color_t sailCol  = sail.luffing ? CLR_RED : C_SAIL;   // red = luffing → bear away
     lv_color_t leechCol = sail.luffing ? CLR_RED : CLR_TEXT; // bright leech edge → reads as a distinct sail
-    lv_opa_t   sailOpa  = sail.luffing ? LV_OPA_40 : LV_OPA_50;  // translucent: overlaps stay readable
+    lv_opa_t   sailOpa  = sail.luffing ? LV_OPA_50 : LV_OPA_70;  // translucent: overlaps stay readable
     float      mCam     = sail.luffing ? 0.05f : sail.mainCamber;
     float      jCam     = sail.luffing ? 0.05f : sail.jibCamber;
 
@@ -1702,8 +1714,15 @@ void WindScreen::drawOuterBorder() {
 
 // ── Layer 9: TWA pointer (blue triangle, tip points inward at zone outer) ────
 
+// A rim in the card's colour sets the pointer off from any zone below it.
+void WindScreen::outlinedPointer(float ang, float tipR, float baseR, float hw, lv_color_t col) {
+    const float o = 3.f * UI_SF;
+    triPointer(ang, tipR - 2.2f * o, baseR + o, hw + 1.6f * o, C_INNER);
+    triPointer(ang, tipR, baseR, hw, col);
+}
+
 void WindScreen::drawTwaPointer(float twaDeg) {
-    triPointer(twaDeg, R_ZONE_O, R_OUTER + 11.f * UI_SF, 12.f * UI_SF, C_TWA_PTR);   // big arrow, outer band
+    outlinedPointer(twaDeg, R_ZONE_O - 4.f * UI_SF, R_OUTER + 12.f * UI_SF, 15.f * UI_SF, C_TWA_PTR);   // big arrow, outer band
     // "T" label on the pointer body
     float a  = twaDeg * DEG2RAD;
     float lx = CX + (R_OUTER + 1.f) * sinf(a);
@@ -1716,13 +1735,14 @@ void WindScreen::drawTwaPointer(float twaDeg) {
 // ── Layer 10: AWA pointer (red, inside zone ring, tip at inner circle edge) ──
 
 void WindScreen::drawAwaPointer(float awaDeg) {
-    triPointer(awaDeg, R_INNER + 1.f, R_ZONE_O - 2.f, 12.f * UI_SF, C_AWA_PTR);  // same size as TWA, inner band
+    // The pointer to steer by: the largest one, reaching into the inner circle.
+    outlinedPointer(awaDeg, R_INNER - 22.f * UI_SF, R_ZONE_O + 2.f, 19.f * UI_SF, C_AWA_PTR);
     float a  = awaDeg * DEG2RAD;
     float lx = CX + (R_ZONE_O - 12.f * UI_SF) * sinf(a);   // on the pointer body (centroid), not at the tip
     float ly = CY - (R_ZONE_O - 12.f * UI_SF) * cosf(a);
     WsBatch b(_canvas);   // after triPointer(), which may yield
-    ctext(b, lx - 7.f * UI_SF, ly - 7.f * UI_SF, 14.f * UI_SF,
-          FONT_SMALL, CLR_ON_ACCENT, LV_TEXT_ALIGN_CENTER, "A");
+    ctext(b, lx - 12.f * UI_SF, ly - lv_font_get_line_height(FONT_MED) * 0.5f, 24.f * UI_SF,
+          FONT_MED, CLR_ON_ACCENT, LV_TEXT_ALIGN_CENTER, "A");
 }
 
 // ── Layer 11: VMG markers ─────────────────────────────────────────────────────
@@ -2358,6 +2378,13 @@ void WindScreen::drawTrimAdvice(CdLvBatch &b, float absTwa, float twa, float tws
     if (isnan(absTwa)) return;
     PoS         pos  = pointOfSail(absTwa);
     const char *name = posLabel(pos);
+    {   // on a plate in the card's colour, or the hull runs through the letters
+        lv_point_t ts; lv_txt_get_size(&ts, name, FONT_MED, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        lv_draw_rect_dsc_t rd; lv_draw_rect_dsc_init(&rd);
+        rd.bg_color = C_INNER; rd.bg_opa = LV_OPA_COVER; rd.radius = UI_S(4);
+        cdLvRect(b, (lv_coord_t)(CX - ts.x * 0.5f - 5.f), (lv_coord_t)(CY + 29.f * BOAT_S),
+                 (lv_coord_t)(ts.x + 10), ts.y, &rd);
+    }
     ctext(b, CX - 95.f * UI_SF, CY + 29.f * BOAT_S, 190.f * UI_SF,
           FONT_MED, CLR_TEXT, LV_TEXT_ALIGN_CENTER, name);
 }
@@ -2394,7 +2421,8 @@ void WindScreen::drawReefBadge(CdLvBatch &b, int reefCount, bool aft) {
     // place.
     const float bw = 56.f * UI_SF, bh = 18.f * UI_SF;
     const float bx = CX - bw * 0.5f;
-    const float by = aft ? CY + 8.f * BOAT_S : CY - 35.f * BOAT_S;
+    const float by = aft ? CY + 8.f * BOAT_S
+                         : CY - R_INNER + 24.f * UI_SF;   // just below the heading box
 
     lv_draw_rect_dsc_t rd; lv_draw_rect_dsc_init(&rd);
     rd.bg_color = col; rd.bg_opa = 220;
@@ -2404,7 +2432,7 @@ void WindScreen::drawReefBadge(CdLvBatch &b, int reefCount, bool aft) {
         (lv_coord_t)bw, (lv_coord_t)bh, &rd);
 
     ctext(b, bx, by + 3.f * UI_SF, bw,
-          FONT_TINY, CLR_TEXT, LV_TEXT_ALIGN_CENTER, label);
+          FONT_TINY, CLR_ON_ACCENT, LV_TEXT_ALIGN_CENTER, label);
 }
 
 // ── arcRing helper ────────────────────────────────────────────────────────────

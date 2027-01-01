@@ -62,6 +62,7 @@ private:
         lv_obj_t *lblUnit   = nullptr;
         const lv_font_t *font = nullptr;   // set = laid out by ValueFit
         ValueFit::Box box     = {};
+        bool side = false;        // wind angle: shows Stb/Bb instead of a sign
     };
     static constexpr int MAX_CELLS = 8;
     Cell _cells[MAX_CELLS];

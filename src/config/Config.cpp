@@ -435,6 +435,7 @@ String Config::toJson() const {
     doc["sail"]["butterfly"]      = cfg.allowButterfly;
     doc["sail"]["nogo_deg"]       = cfg.noGoAngle;
     doc["sail"]["windlines_app"]  = cfg.windLinesApparent;
+    doc["sail"]["corners"]        = cfg.windCorners;
     doc["sail"]["wind_trace"]     = cfg.windTraceMode;
     doc["sail"]["compass_north_up"] = cfg.compassNorthUp;
     doc["sail"]["headsail_pct"]   = cfg.headsailSizePct;
@@ -481,6 +482,7 @@ String Config::toJson() const {
     // Theme: active variant + dark/light colour palettes.
     doc["theme"]["active"] = cfg.themeActive;
     doc["theme"]["auto"]   = cfg.themeAuto;
+    doc["theme"]["rev"]    = THEME_REV;
     auto writeColors = [](JsonObject o, const ThemeColors &c) {
         #define X(n,d,l) o[#n]=c.n;
         THEME_COLOR_FIELDS(X)
@@ -863,6 +865,7 @@ bool Config::fromJson(const String &json) {
     cfg.allowButterfly    = doc["sail"]["butterfly"]     | cfg.allowButterfly;
     cfg.noGoAngle         = doc["sail"]["nogo_deg"]      | cfg.noGoAngle;
     cfg.windLinesApparent = doc["sail"]["windlines_app"] | cfg.windLinesApparent;
+    cfg.windCorners       = doc["sail"]["corners"] | cfg.windCorners;
     cfg.windTraceMode     = doc["sail"]["wind_trace"]    | cfg.windTraceMode;
     if (cfg.windTraceMode > 3) cfg.windTraceMode = 0;   // unknown value = off
     // Missing key keeps the current value, so the WebUI's sail editor - which
@@ -942,6 +945,12 @@ bool Config::fromJson(const String &json) {
         readColors(doc["theme"]["dark"].as<JsonObjectConst>(),  cfg.themeDark);
         readColors(doc["theme"]["light"].as<JsonObjectConst>(), cfg.themeLight);
         readColors(doc["theme"]["night"].as<JsonObjectConst>(), cfg.themeNight);
+        if ((doc["theme"]["rev"] | 1) < 2 && doc["theme"]["light"].is<JsonObjectConst>()) {
+            ThemeColors def; fillLightTheme(def);          // see THEME_LIGHT_REV1
+            #define X(n,o) if (cfg.themeLight.n == o) cfg.themeLight.n = def.n;
+            THEME_LIGHT_REV1(X)
+            #undef X
+        }
         JsonObjectConst jsz = doc["theme"]["sizes"].as<JsonObjectConst>();
         if (!jsz.isNull()) {
             #define X(n,d) cfg.themeSizes.n = jsz[#n] | cfg.themeSizes.n;

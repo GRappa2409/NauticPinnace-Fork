@@ -215,6 +215,12 @@ static const lv_font_t *cellValueFont(int w, int h) {
            (rung == 2) ? FONT_XL   : FONT_LARGE;
 }
 
+static bool isSideKey(const char *k) { return strcmp(k, "awa") == 0 || strcmp(k, "twa") == 0; }
+// "° Stb": the configured unit with the side behind it.
+static void sideUnit(char *out, size_t sz, const char *unit, bool stb) {
+    snprintf(out, sz, "%s%s%s", unit, unit[0] ? " " : "", stb ? T(STR_WIND_STB) : T(STR_WIND_PT));
+}
+
 // One value cell at an absolute rect inside _sidebar. Both orientation
 // branches of buildCells() only compute rects and call this, so the cell
 // content and styling physically cannot drift apart between the two layouts.
@@ -229,8 +235,8 @@ void SideBar::makeCell(int i, int x, int y, int w, int h) {
     noBorderPost(c.container);
 
     c.lblLabel = lv_label_create(c.container);
-    const char *labelText = strlen(cfg.label) > 0 ? cfg.label
-                                                  : i18nFieldName(cfg.pgn);
+    const char *labelText = i18nIsDefaultLabel(cfg.pgn, cfg.label)
+                          ? i18nFieldLongName(cfg.pgn) : cfg.label;
     lv_label_set_text(c.lblLabel, labelText);
     styleLabel(c.lblLabel, FONT_SMALL, CLR_TEXT_DIM);
     lv_obj_align(c.lblLabel, LV_ALIGN_TOP_MID, 0, 0);
@@ -243,12 +249,17 @@ void SideBar::makeCell(int i, int x, int y, int w, int h) {
         c.lblValue = lv_label_create(c.container);
         lv_label_set_text(c.lblValue, cfg.pgn[0] ? "--" : "");
         c.lblUnit = lv_label_create(c.container);
-        lv_label_set_text(c.lblUnit, cfg.unit);
+        // A wind angle shows its side in the unit's place, not as a sign.
+        c.side = isSideKey(cfg.pgn);
+        char su[24];
+        sideUnit(su, sizeof(su), cfg.unit, strlen(T(STR_WIND_STB)) >= strlen(T(STR_WIND_PT)));
+        lv_label_set_text(c.lblUnit, c.side ? su : cfg.unit);   // room for the wider side
         styleLabel(c.lblValue, FONT_LARGE, CLR_TEXT);
         styleLabel(c.lblUnit, FONT_SMALL, CLR_TEXT_DIM);
         c.box = ValueFit::layoutCaption(c.lblLabel, c.lblUnit, w, h);
         char smp[24];
-        ValueFit::sample(smp, sizeof(smp), cfg.pgn, cfg.decimals);
+        ValueFit::sample(smp, sizeof(smp), c.side ? "" : cfg.pgn, cfg.decimals);
+        if (c.side) lv_label_set_text(c.lblUnit, cfg.unit);
         c.font = ValueFit::pick(smp, c.box.w, c.box.h, size);
         return;
     }
@@ -400,7 +411,23 @@ void SideBar::updateValues() {
         if (!cfg.pgn[0]) { setLabelIfChanged(_cells[i].lblValue, ""); continue; }
         // dmFieldByKey takes the DataModel lock itself (non-recursive mutex -
         // this must NOT run while already holding data.lock()).
-        const float v = dmFieldByKey(cfg.pgn);
+        float v = dmFieldByKey(cfg.pgn);
+        if (_cells[i].side) {
+            char side[24];
+            strlcpy(side, cfg.unit, sizeof(side));
+            lv_color_t col = CLR_TEXT_DIM;
+            if (!isnan(v)) {
+                v = fmodf(v, 360.f);
+                if (v > 180.f) v -= 360.f; else if (v < -180.f) v += 360.f;
+                sideUnit(side, sizeof(side), cfg.unit, v >= 0.f);
+                col  = v >= 0.f ? CLR_STARBOARD : CLR_PORT;
+                v = fabsf(v);
+            }
+            if (strcmp(lv_label_get_text(_cells[i].lblUnit), side) != 0) {
+                lv_label_set_text(_cells[i].lblUnit, side);
+                lv_obj_set_style_text_color(_cells[i].lblUnit, col, 0);
+            }
+        }
         char buf[24];
         if (appConfig.cfg.coordFormat != COORD_DECIMAL && isCoordKey(cfg.pgn))
             fmtCoord(buf, sizeof(buf), v, strcmp(cfg.pgn, "lat") == 0,

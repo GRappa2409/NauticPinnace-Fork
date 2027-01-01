@@ -166,6 +166,7 @@ private:
     void drawBoat(const SailState &sail);
     void drawInnerBorder();
     void drawOuterBorder();
+    void outlinedPointer(float ang, float tipR, float baseR, float hw, lv_color_t col);
     void drawTwaPointer(float twaDeg);
     void drawAwaPointer(float awaDeg);
     void drawVmgMarkers(float tws, float absTwa);
