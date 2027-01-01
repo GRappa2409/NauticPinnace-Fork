@@ -975,7 +975,12 @@ void displayInit() {
     //
     // The note below about financing the LVGL pool still stands - the pool is
     // NOT being reduced again to pay for this; both now fit.
-    for (int rows = 10; rows >= 2; rows--) {
+    // 2027-01-01, 6 rows: 8 KB back to WiFi and the web server. Measured on a
+    // 5B with 1.3.0 and Signal K stopped: 9,360 bytes free, 92 at the lowest
+    // point since boot - the web interface no longer loaded and uploads were
+    // cut off. The price is 100 strips instead of 60 for a full-screen
+    // refresh, so changing the screen takes somewhat longer.
+    for (int rows = 6; rows >= 2; rows--) {
         buf_sz = LCD_WIDTH * rows * sizeof(lv_color_t);
         buf1 = (lv_color_t *)heap_caps_malloc(buf_sz, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
         if (buf1) {
