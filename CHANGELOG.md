@@ -27,7 +27,7 @@ Untested on the 4-inch and the 7B.
 
 - A GitHub Actions workflow builds all three boards and publishes the browser flasher on GitHub Pages.
 
-- The flasher page links the files for an update over WiFi. The firmware reports itself as `1.3.0-sk6`.
+- The flasher page links the files for an update over WiFi. The firmware reports itself as `1.3.0-sk7`.
 
 - The web interface draws the data grids and the sidebar to scale while they are edited.
 
@@ -44,6 +44,8 @@ Untested on the 4-inch and the 7B.
 - The browser keeps the web interface and only asks the display whether it changed, and a tab in the background no longer polls it. `/api/info` reports `wifi.rssi`, `wifi.channel` and `wifi.reconnects`.
 
 - 7B/5B: the LVGL draw buffer has 6 rows instead of 10, which leaves 8 KB more internal memory to WiFi and the web interface. Changing the screen takes somewhat longer.
+
+- 7B/5B: a connection has two packets on the way instead of four, so that a page load no longer takes all of the internal memory. The web interface asks for its data one after the other and repeats a request that got no answer.
 
 - `tools/wifi_update.py` updates a display over WiFi from a Linux computer when its web interface no longer loads.
 

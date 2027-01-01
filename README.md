@@ -245,7 +245,7 @@ a display that already runs this fork.
 them in the web interface, tab **Update**: first the firmware, then, once
 "Checking update" has gone from the display, the web interface. Settings stay.
 From 1.2.0 or older, install the original 1.3.0 first. This fork shows its
-version as `1.3.0-sk6`.
+version as `1.3.0-sk7`.
 
 If the web interface does not load any more, update from a Linux computer in the
 same network, for example the Signal K Raspberry Pi: `python3

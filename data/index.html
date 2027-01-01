@@ -1945,8 +1945,16 @@ function toast(msg, err=false) {
 async function api(method, path, body) {
   const opts = { method, headers:{'Content-Type':'application/json'} };
   if (body) opts.body = JSON.stringify(body);
-  const r = await fetch(path, opts);
-  return r.json().catch(()=>null);
+  // A reading request gets two more tries: the display can be short of memory
+  // for a moment, and one lost answer used to leave the whole page empty.
+  for (let n = method === 'GET' ? 3 : 1; ; ) {
+    try {
+      const r = await fetch(path, opts);
+      const j = await r.json().catch(()=>null);
+      if (j !== null || !r.ok || --n <= 0) return j;
+    } catch (e) { if (--n <= 0) throw e; }
+    await new Promise(ok => setTimeout(ok, 700));
+  }
 }
 
 // ---- Load config ------------------------------------------------------------
@@ -3627,9 +3635,8 @@ async function loadInfo() {
 }
 
 // ---- Boot -------------------------------------------------------------------
-loadConfig();
-loadInfo();
-setInterval(pollLive, 1000);
+// One after the other: every connection needs memory the display hardly has.
+loadConfig().then(loadInfo).finally(() => setInterval(pollLive, 1000));
 </script>
 </body>
 </html>

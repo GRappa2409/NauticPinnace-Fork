@@ -30,6 +30,13 @@
 #include "../UsbConsole.h"   // consoleFlushFull() before a restart
 #include "OtaUploadSlot.h"
 
+#if defined(BOARD_PANEL_1024X600) && !defined(SIMULATOR)
+// From custom_sdkconfig in platformio.ini: an image on libraries built without
+// these lines would run out of internal memory on every page load.
+static_assert(CONFIG_LWIP_TCP_SND_BUF_DEFAULT == 2872 && CONFIG_LWIP_TCP_WND_DEFAULT == 2880,
+              "the IDF libraries were not rebuilt with this project's custom_sdkconfig");
+#endif
+
 // main.cpp: set when the NMEA 2000 task was created at boot. Needed to tell a
 // live demo-mode change apart from one that leaves the device with no data
 // source at all.
