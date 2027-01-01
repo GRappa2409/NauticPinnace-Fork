@@ -245,7 +245,7 @@ a display that already runs this fork.
 them in the web interface, tab **Update**: first the firmware, then, once
 "Checking update" has gone from the display, the web interface. Settings stay.
 From 1.2.0 or older, install the original 1.3.0 first. This fork shows its
-version as `1.3.0-sk2`.
+version as `1.3.0-sk3`.
 
 After that, tap the gear on the display: it shows its address as text and QR
 code. Open it on a tablet or PC in the same network and set up everything else

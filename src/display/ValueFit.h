@@ -37,6 +37,11 @@ bool overflows(const char *text, const lv_font_t *font, lv_coord_t availW);
 // number. Geometry only; the caller creates and owns the labels.
 struct Box { lv_coord_t w, h, top; };     // room for the number, below `top`
 Box  layoutCaption(lv_obj_t *label, lv_obj_t *unit, lv_coord_t cellW, lv_coord_t cellH);
+// The same with a caption to be read from the helm, for the sidebar: up to
+// 40 px, smaller where the name needs it. bigUnit: the unit says as much as
+// the name (the side of a wind angle) and gets the same size.
+Box  layoutCaptionLarge(lv_obj_t *label, lv_obj_t *unit, lv_coord_t cellW, lv_coord_t cellH,
+                        bool bigUnit);
 // Applies the font and centres the DIGITS (not the line box, whose descender
 // space would push them up) in the box.
 void place(lv_obj_t *value, const lv_font_t *font, const Box &box);

@@ -72,7 +72,3 @@ const char *i18nLangCode(Lang l);
 // user-typed label is their data and is never translated.
 // Returns the key itself for ids we don't know, so nothing ever renders blank.
 const char *i18nFieldName(const char *key);
-// Spelled out ("Fahrt über Grund" for sog); the short name where there is none.
-const char *i18nFieldLongName(const char *key);
-// label is empty, or just the field's short name in either language.
-bool i18nIsDefaultLabel(const char *key, const char *label);

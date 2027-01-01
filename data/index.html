@@ -1103,7 +1103,7 @@ SAIL_SPI_TYPE:'Vorwindsegel', SAIL_SPI_NONE:'Keins', SAIL_SPI_GORES:'Spinnaker (
 SAIL_SPI_HINT:'Wird nur bei passendem Kurs und Wind gezeigt: Spinnaker ab 100° wahrem Windwinkel, Gennaker von 90° bis 160°.',
 SAIL_CZ:'Code Zero erlauben',
 SAIL_BUTTERFLY:'Butterfly bei Vorwind (Schmetterling)',
-FLG_SOG:'Fahrt über Grund', FLG_COG:'Kurs über Grund', FLG_HDG:'Kompasskurs', FLG_STW:'Fahrt durchs Wasser', FLG_AWA:'Scheinb. Windwinkel', FLG_AWS:'Scheinbarer Wind', FLG_TWA:'Wahrer Windwinkel', FLG_TWS:'Wahrer Wind', FLG_TWD:'Wahre Windrichtung', FLG_RPM:'Motordrehzahl', FLG_BATTV:'Batteriespannung', PV_STB:'Stb', PV_PT:'Bb', SAIL_CORNERS:'Kleine Werte in den Ecken zeigen',
+PV_STB:'Stb', PV_PT:'Bb', SAIL_CORNERS:'Kleine Werte in den Ecken zeigen',
 SAIL_TRACE:'Windverlauf im Instrument', SAIL_TRACE_OFF:'aus', SAIL_TRACE_TWA:'nur wahrer Wind', SAIL_TRACE_AWA:'nur scheinbarer Wind', SAIL_TRACE_BOTH:'wahr + scheinbar', SAIL_WINDLINES:'Windlinien = scheinbarer Wind (sonst wahr)',
 FS_STORM:'Sturmfock',
 FS_JIB:'Fock',
@@ -1542,7 +1542,7 @@ SAIL_SPI_TYPE:'Downwind sail', SAIL_SPI_NONE:'None', SAIL_SPI_GORES:'Spinnaker (
 SAIL_SPI_HINT:'Shown only on a matching course and wind: spinnaker from 100° true wind angle, gennaker from 90° to 160°.',
 SAIL_CZ:'Allow Code Zero',
 SAIL_BUTTERFLY:'Goosewing when running (butterfly)',
-FLG_SOG:'Speed over ground', FLG_COG:'Course over ground', FLG_HDG:'Compass heading', FLG_STW:'Speed through water', FLG_AWA:'Apparent wind angle', FLG_AWS:'Apparent wind', FLG_TWA:'True wind angle', FLG_TWS:'True wind', FLG_TWD:'True wind direction', FLG_RPM:'Engine speed', FLG_BATTV:'Battery voltage', PV_STB:'Stb', PV_PT:'Pt', SAIL_CORNERS:'Show small values in the corners',
+PV_STB:'Stb', PV_PT:'Pt', SAIL_CORNERS:'Show small values in the corners',
 SAIL_TRACE:'Wind history in the instrument', SAIL_TRACE_OFF:'off', SAIL_TRACE_TWA:'true wind only', SAIL_TRACE_AWA:'apparent wind only', SAIL_TRACE_BOTH:'true + apparent', SAIL_WINDLINES:'Wind lines = apparent wind (otherwise true)',
 FS_STORM:'Storm jib',
 FS_JIB:'Jib',
@@ -2317,20 +2317,30 @@ const pvFit = (txt,w,h,mode) => { const k = mode==='large' ? .75 : mode==='mediu
 function pvCell(r, c, mode, S, click) {
   const pad = S(8)+1, iw = r.w-2*pad, ih = r.h-2*pad;
   const coord = (c.pgn==='lat'||c.pgn==='lon') && +v('coord-fmt') !== 0;
-  const cap = r.h >= S(220) ? S(24)-2 : r.h >= S(110) ? S(16) : S(14), top = cap*1.2+S(2);
   const dec = Math.max(0, Math.min(5, c.decimals ?? 1));
   let val = c.pgn?.startsWith('sk') ? skLive?.skSlots?.[+c.pgn[2]-1] : skLive?.[PV_LIVE[c.pgn] || c.pgn];
   if (typeof val !== 'number') val = PV_DEMO[c.pgn] ?? 12.3;
-  const txt = !c.pgn ? '' : coord ? (c.pgn==='lat' ? "54°21.300'N" : "10°08.500'E") : val.toFixed(dec);
-  const smp = (PV_DIGITS[c.pgn] || '000') + (dec ? '.'+'0'.repeat(dec) : '');
   const classic = mode==='classic' || coord;
-  const size = classic ? (coord ? S(20) : r.big ? 192 : r.h>S(100) ? 48 : r.h>S(75) ? 48 : S(32)) : pvFit(smp, iw, ih-top, mode);
-  // The sidebar spells its fields out and shows the side of a wind angle as its unit.
   const sb = click[0]==='sb' && !classic, side = sb && (c.pgn==='awa' || c.pgn==='twa');
-  const long = click[0]==='sb' && ['sog','cog','hdg','stw','awa','aws','twa','tws','twd','rpm','battv'].includes(c.pgn) ? t('FLG_'+c.pgn.toUpperCase()) : '';
-  const own = c.label && !(long && [I18N.de, I18N.en].some(l => l[FIELDS[c.pgn]] === c.label)) ? c.label : '';
+  const txt = !c.pgn ? '' : coord ? (c.pgn==='lat' ? "54°21.300'N" : "10°08.500'E") : (side ? Math.abs(val) : val).toFixed(dec);
+  const smp = (!side && PV_DIGITS[c.pgn] || '000') + (dec ? '.'+'0'.repeat(dec) : '');
   const slotPath = c.pgn?.startsWith('sk') ? 'Signal K '+c.pgn[2] : '';
-  return { r, c, txt, size, classic, coord, cap, top, pad, ih, click, unit:side ? (c.unit ? c.unit+' ' : '')+t(val<0 ? 'PV_PT' : 'PV_STB') : c.unit, label:own || long || slotPath || (FIELDS[c.pgn] ? t(FIELDS[c.pgn]) : '') };
+  const label = c.label || slotPath || (FIELDS[c.pgn] ? t(FIELDS[c.pgn]) : '');
+  // The sidebar has larger captions (layoutCaptionLarge in ValueFit.cpp) and
+  // shows the side of a wind angle as its unit.
+  const unit = side ? (c.unit ? c.unit+' ' : '')+t(val<0 ? 'PV_PT' : 'PV_STB') : c.unit;
+  let cap = r.h >= S(220) ? S(24)-2 : r.h >= S(110) ? S(16) : S(14), capU = cap, top = cap*1.2+S(2);
+  if (sb) {
+    const px = [40,32,24,20,16,14], len = x => (x || '').length*.62;
+    let i = r.h>=180 ? 0 : r.h>=130 ? 1 : r.h>=100 ? 2 : r.h>=80 ? 3 : 4;
+    for (;; i++) {
+      cap = px[i]; capU = px[side || i===5 ? i : i+1];
+      if (i===5 || len(label)*cap + (unit ? S(6)+len(unit)*capU : 0) <= iw) break;
+    }
+    top = cap*.95+S(2);
+  }
+  const size = classic ? (coord ? S(20) : r.big ? 192 : r.h>S(100) ? 48 : r.h>S(75) ? 48 : S(32)) : pvFit(smp, iw, ih-top, mode);
+  return { r, c, txt, size, classic, coord, sb, cap, capU, top, pad, ih, click, unit, label };
 }
 function pvDraw(cells, col) {
   const rows = {};               // cells of one kind share the smallest size
@@ -2339,8 +2349,8 @@ function pvDraw(cells, col) {
     const { r, pad } = k, size = !k.classic && !k.r.big ? rows[k.click[0]] ?? k.size : k.size;
     const w = k.coord ? 0 : pvEm(k.txt)*size, cy = k.classic ? r.y+r.h/2 : r.y+pad+k.top+(k.ih-k.top)/2;
     return `<g style="cursor:pointer" onclick="pvFocus('${k.click[0]}',${k.click[1]})"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="8" fill="${col.surface}" stroke="${col.border}"/>
-      <text x="${k.classic ? r.x+r.w/2 : r.x+pad}" y="${r.y+pad+k.cap*.85}" text-anchor="${k.classic?'middle':'start'}" font-size="${k.cap}" fill="${col.textDim}">${esc(k.label)}</text>
-      <text x="${r.x+r.w-pad}" y="${k.classic ? r.y+r.h-pad : r.y+pad+k.cap*.85}" text-anchor="end" font-size="${k.cap}" fill="${col.textDim}">${esc(k.unit)}</text>
+      <text x="${k.classic ? r.x+r.w/2 : r.x+pad}" y="${r.y+pad+k.cap*.85}" text-anchor="${k.classic?'middle':'start'}" font-size="${k.cap}" fill="${k.sb ? col.text : col.textDim}">${esc(k.label)}</text>
+      <text x="${r.x+r.w-pad}" y="${k.classic ? r.y+r.h-pad : r.y+pad+k.cap*.85}" text-anchor="end" font-size="${k.capU}" fill="${col.textDim}">${esc(k.unit)}</text>
       ${k.txt ? `<text x="${r.x+r.w/2}" y="${cy+size*.36}" text-anchor="middle" font-size="${size}" font-weight="500" fill="${col.text}"${w ? ` textLength="${w}" lengthAdjust="spacingAndGlyphs"` : ''}>${esc(k.txt)}</text>` : ''}</g>`;
   }).join('');
 }

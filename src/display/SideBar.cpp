@@ -235,8 +235,8 @@ void SideBar::makeCell(int i, int x, int y, int w, int h) {
     noBorderPost(c.container);
 
     c.lblLabel = lv_label_create(c.container);
-    const char *labelText = i18nIsDefaultLabel(cfg.pgn, cfg.label)
-                          ? i18nFieldLongName(cfg.pgn) : cfg.label;
+    const char *labelText = strlen(cfg.label) > 0 ? cfg.label
+                                                  : i18nFieldName(cfg.pgn);
     lv_label_set_text(c.lblLabel, labelText);
     styleLabel(c.lblLabel, FONT_SMALL, CLR_TEXT_DIM);
     lv_obj_align(c.lblLabel, LV_ALIGN_TOP_MID, 0, 0);
@@ -256,7 +256,8 @@ void SideBar::makeCell(int i, int x, int y, int w, int h) {
         lv_label_set_text(c.lblUnit, c.side ? su : cfg.unit);   // room for the wider side
         styleLabel(c.lblValue, FONT_LARGE, CLR_TEXT);
         styleLabel(c.lblUnit, FONT_SMALL, CLR_TEXT_DIM);
-        c.box = ValueFit::layoutCaption(c.lblLabel, c.lblUnit, w, h);
+        lv_obj_set_style_text_color(c.lblLabel, CLR_TEXT, 0);
+        c.box = ValueFit::layoutCaptionLarge(c.lblLabel, c.lblUnit, w, h, c.side);
         char smp[24];
         ValueFit::sample(smp, sizeof(smp), c.side ? "" : cfg.pgn, cfg.decimals);
         if (c.side) lv_label_set_text(c.lblUnit, cfg.unit);

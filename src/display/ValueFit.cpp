@@ -126,6 +126,40 @@ ValueFit::Box ValueFit::layoutCaption(lv_obj_t *label, lv_obj_t *unit,
     return b;
 }
 
+ValueFit::Box ValueFit::layoutCaptionLarge(lv_obj_t *label, lv_obj_t *unit,
+                                           lv_coord_t cellW, lv_coord_t cellH, bool bigUnit) {
+    static const uint8_t px[] = { 40, 32, 24, 20, 16, 14 };
+    constexpr int N = sizeof(px);
+    const lv_coord_t inset  = uiSz.cardPad + uiSz.cardBorderW;
+    const lv_coord_t innerW = cellW - 2 * inset, innerH = cellH - 2 * inset;
+    const char *t = lv_label_get_text(label), *u = lv_label_get_text(unit);
+    const bool hasUnit = u && u[0];
+    const lv_coord_t gap = hasUnit ? UI_S(6) : 0;
+
+    int i = cellH >= 180 ? 0 : cellH >= 130 ? 1 : cellH >= 100 ? 2 : cellH >= 80 ? 3 : 4;
+    const lv_font_t *f, *fu;
+    lv_coord_t unitW;
+    for (;; i++) {
+        f     = montserratBySize(px[i]);
+        fu    = montserratBySize(px[bigUnit || i == N - 1 ? i : i + 1]);
+        unitW = hasUnit ? textW(u, fu) : 0;
+        if (i == N - 1 || textW(t, f) + gap + unitW <= innerW) break;
+    }
+    const lv_coord_t base = f->line_height - f->base_line;      // both on one baseline
+    lv_obj_set_style_text_font(unit, fu, 0);
+    lv_obj_align(unit, LV_ALIGN_TOP_RIGHT, 0, base - (fu->line_height - fu->base_line));
+    lv_obj_set_style_text_font(label, f, 0);
+    lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
+    lv_obj_set_size(label, LV_MAX(innerW - gap - unitW, innerW / 3), f->line_height);
+    lv_obj_align(label, LV_ALIGN_TOP_LEFT, 0, 0);
+
+    Box b;
+    b.top = base + UI_S(2);      // digits may use the room below the baseline
+    b.w   = innerW;
+    b.h   = innerH - b.top;
+    return b;
+}
+
 void ValueFit::place(lv_obj_t *value, const lv_font_t *font, const Box &box) {
     lv_coord_t h, mid;
     digitBox(font, h, mid);
