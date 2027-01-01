@@ -54,7 +54,15 @@ jobs:
         # On a fresh machine the first 7B/5B run can stop with "No module named
         # SCons.Tool.FortranCommon"; the second one goes through
         # (tools/gen_web_flasher.py, BUILD-PATH NEUTRALISATION HOOK).
-        run: pio run -e ${{ matrix.env }} || pio run -e ${{ matrix.env }}
+        # That first stop can also lose the IDF libraries it had just rebuilt,
+        # while sdkconfig.defaults already says they are there; the static_assert
+        # in WebConfig.cpp then ends the second run. Taking the committed file
+        # back makes the third one build them again.
+        run: |
+          pio run -e ${{ matrix.env }} || pio run -e ${{ matrix.env }} || {
+            git checkout sdkconfig.defaults
+            pio run -e ${{ matrix.env }}
+          }
       - name: File system with the web interface
         run: pio run -e ${{ matrix.env }} -t buildfs
       - name: Collect the images
