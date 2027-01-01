@@ -3449,7 +3449,7 @@ function renderBusWarn() {
 }
 
 async function pollLive() {
-  if (livePolling) return;
+  if (livePolling || document.hidden) return;   // a tab in the background costs the display nothing
   livePolling = true;
   let d = null;
   try {

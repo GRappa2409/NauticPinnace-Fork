@@ -62,6 +62,7 @@ public:
     uint8_t bootScanChannel() const { return _scanCh; }
     uint8_t bootScanAuth()    const { return _scanAuth; }
     uint16_t fallbackRetries() const { return _fbTries; }
+    uint16_t reconnects() const { return _reconnects; }
     // A retry is due but waits, because a client is on the own hotspot.
     bool    fallbackDeferred() const { return _fbActive && _fbDeferLog; }
     // Seconds to the next background attempt; 0 while one runs, while one is

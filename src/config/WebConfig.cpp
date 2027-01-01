@@ -1049,6 +1049,13 @@ void WebConfig::setupRoutes() {
             w["mode"] = m == WIFI_MODE_APSTA ? "apsta" : m == WIFI_MODE_AP ? "ap"
                       : m == WIFI_MODE_STA   ? "sta"   : "off";
             w["staUp"]    = WebConfig::staLinkUp();
+            // Reception, and how often the link had to be set up again: tells
+            // a weak signal from a full heap when the page is slow to load.
+            if (WebConfig::staLinkUp()) {
+                w["rssi"]    = WiFi.RSSI();
+                w["channel"] = WiFi.channel();
+            }
+            w["reconnects"] = webCfg.reconnects();
             // The WiFi country: the setting ("" = default, no call made), and
             // what the WiFi library reports it is using. Careful with the
             // latter under policy "auto" (the default): with the station
@@ -1474,9 +1481,27 @@ void WebConfig::setupRoutes() {
 void WebConfig::serveIndex(AsyncWebServerRequest *req) {
     const UpdRegions::Cache *c = UpdRegions::liveCache();
     if (c && c->buf && c->len) {
-        AsyncWebServerResponse *res = req->beginResponse(200, "text/html", c->buf, c->len);
+        // The browser keeps the page and asks whether it is still the same one:
+        // ~70 KB less through the internal heap on every visit, which several
+        // downloads at once can empty. The tag is the web UI id, and only when
+        // it describes this buffer.
+        char tag[20] = "";
+        uint8_t id[8], ver[16];
+        uint32_t size = 0;
+        UpdRegions::webUiIdentity(id, size, ver);
+        if (c->gzip && size == c->len)
+            snprintf(tag, sizeof(tag), "\"%02x%02x%02x%02x%02x%02x%02x%02x\"",
+                     id[0], id[1], id[2], id[3], id[4], id[5], id[6], id[7]);
+        const bool same = tag[0] && req->hasHeader("If-None-Match")
+                       && strstr(req->getHeader("If-None-Match")->value().c_str(), tag);
+        AsyncWebServerResponse *res = same ? req->beginResponse(304)
+                                           : req->beginResponse(200, "text/html", c->buf, c->len);
         // Without this header the browser renders the raw gzip bytes.
-        if (c->gzip) res->addHeader("Content-Encoding", "gzip");
+        if (c->gzip && !same) res->addHeader("Content-Encoding", "gzip");
+        if (tag[0]) {
+            res->addHeader("ETag", tag);
+            res->addHeader("Cache-Control", "no-cache");   // keep it, but ask every time
+        }
         req->send(res);
         return;
     }
