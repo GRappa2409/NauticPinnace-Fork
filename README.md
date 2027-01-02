@@ -13,7 +13,8 @@
 >
 > The web flasher, the releases and the NMEA 2000 updater linked below install
 > the **original** firmware, without these additions. For this fork, use
-> [its own browser flasher](#browser-flasher-of-this-fork) or build it yourself,
+> [its own browser flasher](#browser-flasher-of-this-fork), [its own
+> releases](https://github.com/GRappa2409/NauticPinnace-Fork/releases) or build it yourself,
 > see [Building](#building).
 
 A DIY **NMEA 2000 instrument display** for sailing yachts, running on three
@@ -245,7 +246,8 @@ a display that already runs this fork.
 them in the web interface, tab **Update**: first the firmware, then, once
 "Checking update" has gone from the display, the web interface. Settings stay.
 From 1.2.0 or older, install the original 1.3.0 first. This fork shows its
-version as `1.3.0-sk7`.
+version as `1.3.0-sk7`. The same files are on the
+[releases page of this fork](https://github.com/GRappa2409/NauticPinnace-Fork/releases).
 
 If the web interface does not load any more, update from a Linux computer in the
 same network, for example the Signal K Raspberry Pi: `python3

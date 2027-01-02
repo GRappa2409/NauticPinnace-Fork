@@ -1,0 +1,47 @@
+# Publishes a release from the images the "Browser flasher" workflow has already
+# built and checked, so that both offer the same files.
+#
+# By hand: Actions > Release > Run workflow. Needs release-notes/v<version>.md;
+# the version comes from src/Version.h.
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Get the images of the last complete build
+        run: |
+          read -r RUN SHA < <(gh run list --workflow flasher.yml --branch main --status success \
+            --limit 1 --json databaseId,headSha -q '.[0] | "\(.databaseId) \(.headSha)"')
+          echo "Run $RUN, commit $SHA"
+          # Nothing that goes into an image may have changed since.
+          git diff --exit-code --stat "$SHA" HEAD -- . ':!*.md' ':!.github'
+          gh run download "$RUN" --dir in --pattern 'flash-*'
+      - name: Collect the files
+        run: |
+          mkdir out
+          for b in 5b 7b 4; do
+            cp "in/flash-$b/firmware.bin" "out/firmware-$b.bin"
+            cmp "in/flash-$b/index.html.gz" data/index.html.gz
+          done
+          cp data/index.html.gz out/
+          python tools/release_checks.py --checks version,descriptor,hwaes,testbuild in/flash-*/firmware.bin
+          zip -qr out/Lizenzen.zip LICENSE THIRD-PARTY-NOTICES.md LICENSES
+          (cd out && sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+      - name: Publish
+        run: |
+          VERSION=$(sed -n 's/^#define FW_VERSION *"\(.*\)".*/\1/p' src/Version.h)
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "NauticPinnace mit Signal K, $VERSION" \
+            --notes-file "release-notes/v$VERSION.md" --latest out/*

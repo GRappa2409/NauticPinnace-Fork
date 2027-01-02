@@ -11,9 +11,10 @@ is actually running.
 Entries are marked with the boards they apply to. Unmarked entries apply to all
 three.
 
-## [Unreleased] - Signal K fork
+## [1.3.0-sk7] - 2027-01-02 - Signal K fork
 
-Untested on the 4-inch and the 7B.
+First release of the fork, based on 1.3.0. Ran for 12 hours on a real 5B with
+Signal K over WiFi. Untested on the 4-inch and the 7B.
 
 ### Added
 
